@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112">
+  <g stroke="#1a1a1a" stroke-width="1.1" stroke-linejoin="round">
+    <!-- cardinal points -->
+    <g>
+      <polygon points="50,18 44,55 50,55" fill="#1a1a1a"/>
+      <polygon points="50,18 56,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(90 50 55)">
+      <polygon points="50,18 44,55 50,55" fill="#1a1a1a"/>
+      <polygon points="50,18 56,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(180 50 55)">
+      <polygon points="50,18 44,55 50,55" fill="#1a1a1a"/>
+      <polygon points="50,18 56,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(270 50 55)">
+      <polygon points="50,18 44,55 50,55" fill="#1a1a1a"/>
+      <polygon points="50,18 56,55 50,55" fill="#ffffff"/>
+    </g>
+    <!-- intercardinal points -->
+    <g transform="rotate(45 50 55)">
+      <polygon points="50,27 46,55 50,55" fill="#6f6f6f"/>
+      <polygon points="50,27 54,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(135 50 55)">
+      <polygon points="50,27 46,55 50,55" fill="#6f6f6f"/>
+      <polygon points="50,27 54,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(225 50 55)">
+      <polygon points="50,27 46,55 50,55" fill="#6f6f6f"/>
+      <polygon points="50,27 54,55 50,55" fill="#ffffff"/>
+    </g>
+    <g transform="rotate(315 50 55)">
+      <polygon points="50,27 46,55 50,55" fill="#6f6f6f"/>
+      <polygon points="50,27 54,55 50,55" fill="#ffffff"/>
+    </g>
+    <circle cx="50" cy="55" r="2.6" fill="#ffffff"/>
+  </g>
+  <text x="50" y="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
+        font-size="13" font-weight="bold" fill="#1a1a1a">N</text>
+</svg>

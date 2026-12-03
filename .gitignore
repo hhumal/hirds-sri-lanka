@@ -1,0 +1,49 @@
+# Data and raw sources: large, and not redistributable (see the paper's data statement)
+data/
+Rainfall_Data/
+station_files/
+GIS_Data/
+rclone/
+DEM/
+Wind_Data/
+Map_Data/
+_extract/
+
+# Third-party documents, not ours to redistribute
+2018022CH_HIRDSv4_Final.pdf
+GloH2O_MSWEP_Documentation.pdf
+idf-full-paper-*.pdf
+2019 irrigation benchmark IDF curves/
+Guide for authors*
+
+# Working spreadsheets and documents
+*.xlsx
+*.docx
+
+# Credentials
+*personal access token*
+*.conf
+
+# Build artefacts, logs, renders
+*.log
+manuscript/*.aux
+manuscript/*.out
+release/*.zip
+release/hirds-srilanka/
+front.png
+page*.png
+Thumbs.db
+.DS_Store
+
+# Python and LaTeX build artefacts
+__pycache__/
+*.pyc
+*.blg
+*.spl
+
+# Manuscript and submission package: not published before review
+manuscript/
+submission/
+scripts/check_manuscript.py
+scripts/make_paper_figures.py
+scripts/verify_submission.py

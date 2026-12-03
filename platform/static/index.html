@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sri Lanka design rainfall</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--ink:#1d2733;--muted:#5d6b7a;--line:#d9dfe6;--accent:#b4472a;--bg:#f6f7f9}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+  #app{display:flex;height:100vh}
+  #side{width:330px;min-width:330px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
+  #map{flex:1;min-width:240px}
+  header{padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+  h1{font-size:16px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:12px}
+  .panel{padding:14px 18px;border-bottom:1px solid var(--line)}
+  label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:4px}
+  .row{display:flex;gap:8px}
+  .row>div{flex:1}
+  input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+  button{margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;
+         background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.07)}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
+  th,td{text-align:right;padding:3px 4px;border-bottom:1px solid #eef1f4}
+  th:first-child,td:first-child{text-align:left;color:var(--muted)}
+  thead th{color:var(--ink);font-weight:600}
+  .band{color:var(--muted);font-size:10px}
+  .note{color:var(--muted);font-size:11px;margin-top:8px}
+  .legend{background:#fff;padding:8px 10px;border-radius:5px;font-size:11px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+  svg.chart{width:100%;height:170px;margin-top:6px}
+  .pick{color:var(--accent)}
+  select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-top:8px}
+@media (max-width: 820px){
+    #app{display:block;position:relative}
+    #map{position:absolute;inset:0}
+    #side{position:absolute;z-index:600;left:10px;top:10px;width:min(320px,calc(100% - 20px));
+          max-height:calc(100vh - 20px);border:1px solid var(--line);border-radius:10px;
+          box-shadow:0 4px 18px rgba(20,30,45,.18);min-width:0}
+  }
+</style></head>
+<body><div id="app">
+<div id="side">
+  <header>
+    <h1>Sri Lanka design rainfall</h1>
+    <div class="sub">Depth–duration–frequency, 1 km surface · 241 gauges</div>
+  </header>
+  <div class="panel">
+    <label>Coordinates</label>
+    <div class="row">
+      <div><input id="lon" value="79.87" step="0.01"></div>
+      <div><input id="lat" value="6.90" step="0.01"></div>
+    </div>
+    <label style="margin-top:10px">Catchment area (km², optional)</label>
+    <input id="area" placeholder="point value if blank">
+    <button id="go">Query</button>
+    <div class="note">Click the map to pick a location.</div>
+  </div>
+  <div class="panel" id="result"><div class="note">No query yet.</div></div>
+</div>
+<div id="map"></div>
+</div>
+<script>
+const DUR=[1,2,3,6,12,24,48,72,96,120], RET=[2,5,10,20,25,50,100,250];
+const map=L.map('map',{zoomControl:true}).setView([7.6,80.7],7.4);
+fetch('/api/districts').then(r=>r.json()).then(g=>{
+  L.geoJSON(g,{style:{color:'#7d8b99',weight:1,fillColor:'#ffffff',fillOpacity:1}}).addTo(map);
+  L.geoJSON(g,{style:{color:'#c9d2da',weight:.3,fill:false}}).addTo(map);
+});
+fetch('/api/stations').then(r=>r.json()).then(g=>{
+  L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:'#3d4a57',
+    fillOpacity:.55}), onEachFeature:(f,l)=>l.bindTooltip(f.properties.name,{direction:'top'})}).addTo(map);
+});
+let marker=null;
+function colour(v){return v<150?'#fde0c5':v<200?'#fbb87e':v<250?'#f47a3c':v<320?'#d63b1f':'#8c1a0a';}
+const legend=L.control({position:'bottomright'});
+legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');
+  d.innerHTML='<b>100-yr 24-h depth (mm)</b><br>'+['#fde0c5|&lt;150','#fbb87e|150–200','#f47a3c|200–250','#d63b1f|250–320','#8c1a0a|&gt;320']
+   .map(s=>{const[a,b]=s.split('|');return `<span class="sw" style="background:${a}"></span>${b}`}).join('<br>');return d;};
+legend.addTo(map);
+setTimeout(()=>map.invalidateSize(),60);
+window.addEventListener('resize',()=>map.invalidateSize());
+
+function chart(d, T){
+  const j=RET.indexOf(T), w=300, h=170, m={l:36,r:8,t:8,b:24};
+  const xs=DUR.map(v=>Math.log10(v));
+  const lo=d.lower.map(r=>r[j]), hi=d.upper.map(r=>r[j]), mid=d.depth.map(r=>r[j]);
+  const xmin=Math.min(...xs), xmax=Math.max(...xs), ymax=Math.max(...hi)*1.08;
+  const px=v=>m.l+(v-xmin)/(xmax-xmin)*(w-m.l-m.r);
+  const py=v=>h-m.b-v/ymax*(h-m.t-m.b);
+  const line=a=>a.map((v,i)=>`${i?'L':'M'}${px(xs[i]).toFixed(1)},${py(v).toFixed(1)}`).join('');
+  const area=line(hi)+line([...lo].reverse()).replace('M','L')+'Z';
+  const ticks=DUR.map((v,i)=>`<text x="${px(xs[i])}" y="${h-8}" font-size="9" text-anchor="middle" fill="#5d6b7a">${v}</text>`).join('');
+  const yg=[0,.25,.5,.75,1].map(f=>{const v=ymax*f;return `<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="#eef1f4"/>
+     <text x="${m.l-4}" y="${py(v)+3}" font-size="9" text-anchor="end" fill="#5d6b7a">${v.toFixed(0)}</text>`}).join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}">${yg}
+    <path d="${area}" fill="#b4472a" fill-opacity=".12" stroke="none"/>
+    <path d="${line(mid)}" fill="none" stroke="#b4472a" stroke-width="1.8"/>
+    <path d="${line(lo)}" fill="none" stroke="#b4472a" stroke-width=".7" stroke-dasharray="3 2"/>
+    <path d="${line(hi)}" fill="none" stroke="#b4472a" stroke-width=".7" stroke-dasharray="3 2"/>
+    ${ticks}<text x="${w/2}" y="${h-1}" font-size="9" text-anchor="middle" fill="#5d6b7a">duration (hours)</text></svg>`;
+}
+
+function render(d, T){
+  T = T || 100;
+  const j = RET.indexOf(T);
+  const rows = DUR.map((dur,i)=>`<tr><td>${dur}</td><td>${d.depth[i][j].toFixed(0)}</td>
+      <td class="band">${d.lower[i][j].toFixed(0)}–${d.upper[i][j].toFixed(0)}</td></tr>`).join('');
+  document.getElementById('result').innerHTML=`
+    <label>Result</label>
+    <div style="font-size:12px">${d.lon.toFixed(3)}, ${d.lat.toFixed(3)} · ${d.elev_m.toFixed(0)} m
+      ${d.area_km2?` · ${d.area_km2} km² areal`:''}</div>
+    <select id="tret">${RET.map(t=>`<option value="${t}" ${t===T?'selected':''}>${t}-year return period</option>`).join('')}</select>
+    ${chart(d,T)}
+    <table><thead><tr><th>h</th><th>depth</th><th>95% band</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note">Millimetres. Band is the full-chain bootstrap; upper ratio clipped at 2.5×.</div>`;
+  document.getElementById('tret').onchange=e=>render(d, Number(e.target.value));
+}
+
+function ask(lon,lat){
+  const area=parseFloat(document.getElementById('area').value);
+  const qs=`/api/query?lon=${lon}&lat=${lat}`+(isFinite(area)&&area>0?`&area=${area}`:'');
+  document.getElementById('result').innerHTML='<div class="note">Querying…</div>';
+  fetch(qs).then(r=>r.json()).then(d=>{
+    if(d.error){document.getElementById('result').innerHTML='<div class="note">'+d.error+'</div>';return;}
+    if(marker) map.removeLayer(marker);
+    marker=L.circleMarker([d.lat,d.lon],{radius:7,color:'#fff',weight:2,fillColor:'#1d2733',fillOpacity:1}).addTo(map);
+    render(d);
+  });
+}
+document.getElementById('go').onclick=()=>ask(parseFloat(document.getElementById('lon').value),
+                                               parseFloat(document.getElementById('lat').value));
+map.on('click',e=>{document.getElementById('lon').value=e.latlng.lng.toFixed(3);
+                   document.getElementById('lat').value=e.latlng.lat.toFixed(3); ask(e.latlng.lng,e.latlng.lat);});
+</script></body></html>

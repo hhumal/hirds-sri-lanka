@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "platform",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-I", "platform/server.py", "8765"],
+      "port": 8765
+    },
+    {
+      "name": "map",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8123", "--directory", "data/07_products"],
+      "port": 8123
+    }
+  ]
+}
