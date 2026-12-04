@@ -41,8 +41,7 @@ selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both 
 result and the map surface. Results can be switched between depth and intensity, report the
 nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
 seasonal design storm at any duration from 1 to 120 h. The result panel can also be
-expanded to a full-page view. A Modern/Traditional theme switch changes the interface
-and chart palette while keeping the mapped depth surface unchanged. The JSON endpoints are
+expanded to a full-page view. The JSON endpoints are
 `/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface` and `/api/climate`.
 
 ## Data
