@@ -25,6 +25,7 @@ CLIMATE = os.path.join(ROOT, "data", "04_derived", "climate_factors.csv")
 CLIMATE_DURS = [24, 48, 72, 96, 120]
 DIST = os.path.join(ROOT, "GIS_Data", "admin_boundaries", "lka_admin2.shp")
 STATIONS = os.path.join(ROOT, "data", "07_products", "stations_idf.geojson")
+STATION_INDEX = os.path.join(ROOT, "data", "08_station_export", "_index.csv")
 STATIC = os.path.join(ROOT, "platform", "static")
 
 DUR = [1, 2, 3, 6, 12, 24, 48, 72, 96, 120]
@@ -46,6 +47,36 @@ def state():
         _s["unc"] = xr.open_dataset(UNC)
         _s["arf"] = pd.read_csv(ARF)
     return _s
+
+def stations_json():
+    if "stations_json" not in _s:
+        with open(STATIONS, encoding="utf-8") as fh:
+            g = json.load(fh)
+        if os.path.exists(STATION_INDEX):
+            idx = pd.read_csv(STATION_INDEX).set_index("station_id")
+            fields = ["basin", "primary_source", "sources", "first_year", "last_year",
+                      "span_years", "complete_years", "pct_complete", "mean_annual_mm",
+                      "max_daily_mm", "rainy_day_pct", "resolution",
+                      "sub_daily_available", "suitability_detail"]
+            idx = idx.rename(columns={"suitability": "suitability_detail"})
+            for feat in g["features"]:
+                sid = feat["properties"].get("id")
+                if sid not in idx.index:
+                    continue
+                row = idx.loc[sid]
+                for k in fields:
+                    v = row.get(k)
+                    if pd.isna(v):
+                        continue
+                    if isinstance(v, np.integer):
+                        v = int(v)
+                    elif isinstance(v, np.floating):
+                        v = float(v)
+                    elif isinstance(v, np.bool_):
+                        v = bool(v)
+                    feat["properties"][k] = v
+        _s["stations_json"] = g
+    return _s["stations_json"]
 
 def pattern_table():
     if "pat" not in _s:
@@ -296,8 +327,7 @@ class Handler(BaseHTTPRequestHandler):
             elif p.path == "/api/districts":
                 self._send(200, json.dumps(districts()))
             elif p.path == "/api/stations":
-                with open(STATIONS, "rb") as f:
-                    self._send(200, f.read(), "application/json")
+                self._send(200, json.dumps(stations_json()))
             elif p.path == "/api/patterns":
                 if not q:
                     self._send(200, json.dumps(pattern_meta()))

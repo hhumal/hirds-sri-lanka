@@ -34,7 +34,9 @@ Map of the 241 gauges over OpenStreetMap (or a plain background) and the selecte
 depth surface, with a control for duration and return period. Jump to a gauge from the
 station list or click anywhere to get the
 design depths at that point, with the 95% band and the depth-duration curve; entering a
-catchment area applies the areal reduction factor and shows it by duration. A climate
+catchment area applies the areal reduction factor and shows it by duration. Clicking a
+gauge opens its record span, completeness, elevation, mean annual and maximum daily
+rainfall, source and station 100-year 24-hour depth. A climate
 selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
 result and the map surface. Results can be switched between depth and intensity, report the
 nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a

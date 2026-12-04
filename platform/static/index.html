@@ -50,6 +50,9 @@
   .stmeta{color:var(--muted);font-size:11px;margin-top:6px;min-height:14px}
   .nearest{font-size:11px;color:var(--muted);margin-top:6px}
   .nearest a{color:var(--accent);text-decoration:none}
+  .gauge-pop{font-size:11px;line-height:1.45}
+  .gauge-pop b{font-size:12px}
+  .gauge-pop .muted{color:var(--muted)}
   .expand{margin:0;flex:0 0 auto;width:auto;padding:5px 8px;border:1px solid var(--line);
           border-radius:6px;background:#fff;color:var(--accent);font-size:11px;
           font-weight:600;cursor:pointer}
@@ -154,11 +157,13 @@ fetch('/api/districts').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
   L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false}}).addTo(map);
 });
-const stations={}, stationList=[];
+const stations={}, stationList=[], stationLayers={};
 fetch('/api/stations').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:'#2f4356',
     fillOpacity:.55}), onEachFeature:(f,l)=>{
+      stationLayers[f.properties.id]=l;
       l.bindTooltip(f.properties.name,{direction:'top'});
+      l.bindPopup(stationPopup(f),{maxWidth:280,minWidth:190});
       l.on('click',()=>{document.getElementById('station').value=f.properties.id; pickStation(f);});
     }}).addTo(map);
   const sel=document.getElementById('station');
@@ -172,14 +177,49 @@ fetch('/api/stations').then(r=>r.json()).then(g=>{
   if(lastResult) render(lastResult.d,lastResult.T);
 }).catch(()=>{});
 
+function esc(v){
+  return String(v==null?'':v).replace(/[&<>"']/g,c=>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function stationPopup(f){
+  const p=f.properties;
+  const y1=p.first_year!=null?Math.round(p.first_year):null;
+  const y2=p.last_year!=null?Math.round(p.last_year):null;
+  const span=y1&&y2?`${y1}–${y2}`:`${p.years} yr`;
+  const rows=[];
+  rows.push(`Record ${esc(span)}${p.span_years?` · ${Math.round(p.span_years)} yr`:''}`);
+  if(p.complete_years!=null) rows.push(`${p.complete_years} complete yr`
+    +(p.pct_complete!=null?` · ${Math.round(p.pct_complete)}% complete`:''));
+  if(p.elev!=null) rows.push(`Elevation ${Math.round(p.elev)} m${p.basin?` · ${esc(p.basin)}`:''}`);
+  if(p.mean_annual_mm!=null) rows.push(`Mean annual ${Math.round(p.mean_annual_mm)} mm`);
+  if(p.max_daily_mm!=null) rows.push(`Max daily ${Math.round(p.max_daily_mm)} mm`);
+  if(p.d24!=null) rows.push(`Station 100-yr 24-h ${Math.round(p.d24)} mm`);
+  if(p.resolution) rows.push(`${esc(p.resolution)} resolution`
+    +(String(p.sub_daily_available).toLowerCase()==='yes'
+      ? ' · sub-daily available' : ' · no sub-daily'));
+  if(p.primary_source) rows.push(`Source ${esc(p.primary_source)}`);
+  return `<div class="gauge-pop"><b>${esc(p.name)}</b><br>`
+    +`<span class="muted">${esc(p.id)} · ${esc(p.suitability_detail||p.suitability)}</span><br>`
+    +rows.join('<br>')+`</div>`;
+}
+
 function pickStation(f){
   const [x,y]=f.geometry.coordinates, p=f.properties, sel=document.getElementById('station');
   if(sel.value!==p.id) sel.value=p.id;
-  document.getElementById('stationMeta').textContent=`${p.id} · ${p.years} yr · ${p.suitability}`;
+  const y1=p.first_year!=null?Math.round(p.first_year):null;
+  const y2=p.last_year!=null?Math.round(p.last_year):null;
+  const span=y1&&y2?`${y1}–${y2}`:`${p.years} yr`;
+  const second=[p.basin, p.elev!=null?`${Math.round(p.elev)} m`:null,
+    p.mean_annual_mm!=null?`${Math.round(p.mean_annual_mm)} mm/yr`:null].filter(Boolean).join(' · ');
+  document.getElementById('stationMeta').innerHTML=
+    `${esc(p.id)} · ${esc(span)} · ${esc(p.suitability_detail||p.suitability)}`
+    +(second?`<br>${esc(second)}`:'');
   document.getElementById('lon').value=x.toFixed(3);
   document.getElementById('lat').value=y.toFixed(3);
   map.setView([y,x], Math.max(map.getZoom(),9));
   ask(x,y);
+  if(stationLayers[p.id]) stationLayers[p.id].openPopup();
 }
 
 function haversine(lon1,lat1,lon2,lat2){
