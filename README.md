@@ -30,14 +30,16 @@ either. The Data section below says where those live locally.
 
     python -I platform/server.py 8765      ->  http://localhost:8765
 
-Map of the 241 gauges over the selected 1 km depth surface, with a control for duration
-and return period. Jump to a gauge from the station list or click anywhere to get the
+Map of the 241 gauges over OpenStreetMap (or a plain background) and the selected 1 km
+depth surface, with a control for duration and return period. Jump to a gauge from the
+station list or click anywhere to get the
 design depths at that point, with the 95% band and the depth-duration curve; entering a
 catchment area applies the areal reduction factor and shows it by duration. A climate
 selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
 result and the map surface. Results can be switched between depth and intensity, report the
 nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
-seasonal design storm at any duration from 1 to 120 h. The JSON endpoints are
+seasonal design storm at any duration from 1 to 120 h. The result panel can also be
+expanded to a full-page view. The JSON endpoints are
 `/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface` and `/api/climate`.
 
 ## Data
@@ -121,6 +123,9 @@ observed — see the caveats.
 11. **Temporal patterns are tabulated at 6, 12, 24, 48, 72, 96 and 120 h.** Other
     durations are interpolated in log-duration; the 1 h pattern is a single hourly
     interval, and 2–5 h use the 6 h shape rescaled.
+12. **OpenStreetMap tiles** require internet access and are subject to the OSM tile usage
+    policy; attribution is shown on the map. The plain background remains available as a
+    fallback.
 
 ## Licence and attribution
 

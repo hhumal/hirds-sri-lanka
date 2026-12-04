@@ -31,7 +31,7 @@ DUR = [1, 2, 3, 6, 12, 24, 48, 72, 96, 120]
 RET = [2, 5, 10, 20, 25, 50, 100, 250]
 RES = 1000.0
 SURFACE_RES = 0.004
-SURFACE_COLORS = ["#fff5eb", "#fde0c5", "#fbb87e", "#f47a3c", "#d63b1f", "#8c1a0a"]
+SURFACE_COLORS = ["#f5f9ff", "#dbeafa", "#a8c8e8", "#6f9fc9", "#3b6f9e", "#1f4a73"]
 
 _tr = Transformer.from_crs(4326, 5235, always_xy=True)
 _s = {}
