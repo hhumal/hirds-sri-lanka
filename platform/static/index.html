@@ -47,6 +47,8 @@
                   font-size:11.5px;padding:7px 4px}
   .actions button:hover{filter:none;background:#e3e8ee}
   .stmeta{color:var(--muted);font-size:11px;margin-top:6px;min-height:14px}
+  .nearest{font-size:11px;color:var(--muted);margin-top:6px}
+  .nearest a{color:var(--accent);text-decoration:none}
   .storm{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
   .storm .row select{margin-top:0}
   #stormchart{margin-top:6px}
@@ -114,7 +116,7 @@ fetch('/api/districts').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{style:{color:'#7d8b99',weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
   L.geoJSON(g,{style:{color:'#c9d2da',weight:.3,fill:false}}).addTo(map);
 });
-const stations={};
+const stations={}, stationList=[];
 fetch('/api/stations').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:'#3d4a57',
     fillOpacity:.55}), onEachFeature:(f,l)=>{
@@ -124,10 +126,12 @@ fetch('/api/stations').then(r=>r.json()).then(g=>{
   const sel=document.getElementById('station');
   g.features.slice().sort((a,b)=>a.properties.name.localeCompare(b.properties.name)).forEach(f=>{
     stations[f.properties.id]=f;
+    stationList.push(f);
     const o=document.createElement('option');
     o.value=f.properties.id; o.textContent=f.properties.name; sel.appendChild(o);
   });
   sel.onchange=()=>{if(stations[sel.value]) pickStation(stations[sel.value]);};
+  if(lastResult) render(lastResult.d,lastResult.T);
 }).catch(()=>{});
 
 function pickStation(f){
@@ -139,12 +143,36 @@ function pickStation(f){
   map.setView([y,x], Math.max(map.getZoom(),9));
   ask(x,y);
 }
+
+function haversine(lon1,lat1,lon2,lat2){
+  const r=6371, rad=x=>x*Math.PI/180;
+  const dLat=rad(lat2-lat1), dLon=rad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2
+    +Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+  return 2*r*Math.asin(Math.sqrt(a));
+}
+
+function nearestHTML(d){
+  if(!stationList.length) return '';
+  let best=null, bd=Infinity;
+  for(const f of stationList){
+    const [x,y]=f.geometry.coordinates;
+    const km=haversine(d.lon,d.lat,x,y);
+    if(km<bd){bd=km;best=f;}
+  }
+  if(!best) return '';
+  const p=best.properties;
+  return `<div class="nearest">Nearest gauge: <b>${p.name}</b> (${p.id}) · `
+    +`${bd.toFixed(1)} km · ${p.years} yr · ${p.suitability} · `
+    +`<a href="#" id="nearestGo" data-id="${p.id}">use</a></div>`;
+}
 let marker=null;
 const SEASON_NAME={FIM:'First inter-monsoon (Mar–Apr)',SWM:'Southwest monsoon (May–Sep)',
                    SIM:'Second inter-monsoon (Oct–Nov)',NEM:'Northeast monsoon (Dec–Feb)'};
 const SEASON_SHORT={FIM:'FIM · Mar–Apr',SWM:'SWM · May–Sep',
                     SIM:'SIM · Oct–Nov',NEM:'NEM · Dec–Feb'};
 let patMeta=null, lastResult=null;
+let unit='depth';
 const storm={season:'SWM',duration:24,pattern:0};
 const patCache={};
 fetch('/api/patterns').then(r=>r.json()).then(m=>{
@@ -219,10 +247,12 @@ loadSurface();
 setTimeout(()=>map.invalidateSize(),60);
 window.addEventListener('resize',()=>map.invalidateSize());
 
-function chart(d, T){
+function chart(d, T, isInt){
   const j=RET.indexOf(T), w=300, h=170, m={l:36,r:8,t:8,b:24};
   const xs=DUR.map(v=>Math.log10(v));
-  const lo=d.lower.map(r=>r[j]), hi=d.upper.map(r=>r[j]), mid=d.depth.map(r=>r[j]);
+  const lo=d.lower.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
+  const hi=d.upper.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
+  const mid=d.depth.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
   const xmin=Math.min(...xs), xmax=Math.max(...xs), ymax=Math.max(...hi)*1.08;
   const px=v=>m.l+(v-xmin)/(xmax-xmin)*(w-m.l-m.r);
   const py=v=>h-m.b-v/ymax*(h-m.t-m.b);
@@ -236,7 +266,8 @@ function chart(d, T){
     <path d="${line(mid)}" fill="none" stroke="#b4472a" stroke-width="1.8"/>
     <path d="${line(lo)}" fill="none" stroke="#b4472a" stroke-width=".7" stroke-dasharray="3 2"/>
     <path d="${line(hi)}" fill="none" stroke="#b4472a" stroke-width=".7" stroke-dasharray="3 2"/>
-    ${ticks}<text x="${w/2}" y="${h-1}" font-size="9" text-anchor="middle" fill="#5d6b7a">duration (hours)</text></svg>`;
+    ${ticks}<text x="${w/2}" y="${h-1}" font-size="9" text-anchor="middle" fill="#5d6b7a">duration (hours)</text>
+    <text x="${m.l}" y="${m.t}" font-size="9" fill="#5d6b7a">${isInt?'mm/h':'mm'}</text></svg>`;
 }
 
 function hyeto(p,total){
@@ -267,30 +298,41 @@ function render(d, T){
   lastResult={d,T};
   const j = RET.indexOf(T);
   const hasArf=Array.isArray(d.arf);
-  const rows = DUR.map((dur,i)=>`<tr><td>${dur}</td><td>${d.depth[i][j].toFixed(0)}</td>
-      <td class="band">${d.lower[i][j].toFixed(0)}–${d.upper[i][j].toFixed(0)}</td>
-      ${hasArf?`<td class="band">${d.arf[i][j].toFixed(2)}</td>`:''}</tr>`).join('');
+  const isInt=unit==='intensity';
+  const rows = DUR.map((dur,i)=>{
+    const div=isInt?dur:1, dp=isInt?1:0;
+    return `<tr><td>${dur}</td><td>${(d.depth[i][j]/div).toFixed(dp)}</td>
+      <td class="band">${(d.lower[i][j]/div).toFixed(dp)}–${(d.upper[i][j]/div).toFixed(dp)}</td>
+      ${hasArf?`<td class="band">${d.arf[i][j].toFixed(2)}</td>`:''}</tr>`;}).join('');
   document.getElementById('result').innerHTML=`
     <label>Result</label>
     <div style="font-size:12px">${d.lon.toFixed(3)}, ${d.lat.toFixed(3)} · ${d.elev_m.toFixed(0)} m
       ${d.area_km2?` · ${d.area_km2} km² areal`:''}${d.climate?` · ${climateText(d)}`:''}</div>
+    ${nearestHTML(d)}
     <select id="tret">${RET.map(t=>`<option value="${t}" ${t===T?'selected':''}>${t}-year return period</option>`).join('')}</select>
+    <select id="unit">
+      <option value="depth" ${isInt?'':'selected'}>Depth (mm)</option>
+      <option value="intensity" ${isInt?'selected':''}>Intensity (mm/h)</option>
+    </select>
     <div class="actions">
       <button id="dlcsv" title="All durations and return periods">CSV</button>
       <button id="dljson" title="Raw result as JSON">JSON</button>
       <button id="share" title="Copy a link to this result">Copy link</button>
     </div>
     <div class="note" id="sharemsg"></div>
-    ${chart(d,T)}
-    <table><thead><tr><th>h</th><th>depth</th><th>95% band</th>${hasArf?'<th>ARF</th>':''}</tr></thead><tbody>${rows}</tbody></table>
-    <div class="note">Millimetres. Band is the full-chain bootstrap; upper ratio clipped at 2.5×.
+    ${chart(d,T,isInt)}
+    <table><thead><tr><th>h</th><th>${isInt?'mm/h':'depth'}</th><th>95% band</th>${hasArf?'<th>ARF</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="note">${isInt?'Millimetres per hour.':'Millimetres.'} Band is the full-chain bootstrap; upper ratio clipped at 2.5×.
       ${hasArf?'ARF is interpolated; sub-daily values are held at the smallest tabulated area (79–387 km²).':''}
       ${d.climate?'Climate factors applied to 24 h–5 d; 1–12 h unchanged.':''}</div>
     ${stormSection()}`;
   document.getElementById('tret').onchange=e=>render(d, Number(e.target.value));
+  document.getElementById('unit').onchange=e=>{unit=e.target.value; render(d,T);};
   document.getElementById('dlcsv').onclick=()=>downloadCSV(d);
   document.getElementById('dljson').onclick=()=>downloadJSON(d);
   document.getElementById('share').onclick=shareLink;
+  const ng=document.getElementById('nearestGo');
+  if(ng) ng.onclick=e=>{e.preventDefault(); const f=stations[ng.dataset.id]; if(f) pickStation(f);};
   wireStorm(d,T);
   updateURL(d,T);
 }
@@ -299,9 +341,9 @@ function stormSection(){
   if(!patMeta) return `<div class="storm"><label>Design storm</label><div class="note">Loading temporal patterns…</div></div>`;
   const durs=patMeta.durations[storm.season]||[];
   if(!durs.length) return '';
-  if(!durs.includes(storm.duration)) storm.duration=durs[0];
+  const maxDur=patMeta.max_h?.[storm.season]||Math.max(...durs);
+  storm.duration=Math.max(1,Math.min(Math.round(storm.duration)||24,maxDur));
   const seasonOpts=patMeta.seasons.map(s=>`<option value="${s}" ${s===storm.season?'selected':''}>${SEASON_SHORT[s]||s}</option>`).join('');
-  const durOpts=durs.map(v=>`<option value="${v}" ${v===storm.duration?'selected':''}>${v} h</option>`).join('');
   const patOpts=patMeta.patterns.map(p=>{
     const label=p?(p===1?'Class 1 (least peaked)':p===10?'Class 10 (most peaked)':'Class '+p):'Median storm';
     return `<option value="${p}" ${p===storm.pattern?'selected':''}>${label}</option>`;
@@ -310,7 +352,8 @@ function stormSection(){
     <label>Design storm</label>
     <div class="row">
       <div><select id="sseason">${seasonOpts}</select></div>
-      <div><select id="sdur">${durOpts}</select></div>
+      <div><input id="sdur" type="number" min="1" max="${maxDur}" step="1"
+        value="${storm.duration}" aria-label="Storm duration in hours"></div>
     </div>
     <select id="spattern">${patOpts}</select>
     <div id="stormchart"></div>
@@ -323,28 +366,47 @@ function wireStorm(d,T){
   document.getElementById('sseason').onchange=e=>{
     storm.season=e.target.value;
     const ds=patMeta.durations[storm.season]||[];
-    if(!ds.includes(storm.duration)) storm.duration=ds[0];
+    const maxD=patMeta.max_h?.[storm.season]||Math.max(...ds);
+    if(storm.duration>maxD) storm.duration=maxD;
     render(d,T);
   };
-  document.getElementById('sdur').onchange=e=>{storm.duration=Number(e.target.value); render(d,T);};
+  document.getElementById('sdur').onchange=e=>{
+    let v=Math.round(Number(e.target.value));
+    if(!isFinite(v)) v=24;
+    const maxD=patMeta.max_h?.[storm.season]||120;
+    storm.duration=Math.max(1,Math.min(v,maxD));
+    render(d,T);
+  };
   document.getElementById('spattern').onchange=e=>{storm.pattern=Number(e.target.value); render(d,T);};
   drawStorm(d,T);
+}
+
+function depthAt(d,dur,T){
+  const j=RET.indexOf(T);
+  dur=Math.max(1,Math.min(120,Number(dur)||24));
+  const i=DUR.indexOf(dur);
+  if(i>=0) return d.depth[i][j];
+  const x=DUR.map(v=>Math.log(v));
+  const y=d.depth.map(r=>Math.log(Math.max(r[j],1e-6)));
+  let k=0;
+  while(k<x.length-1 && x[k+1]<Math.log(dur)) k++;
+  const w=(Math.log(dur)-x[k])/(x[k+1]-x[k]);
+  return Math.exp(y[k]*(1-w)+y[k+1]*w);
 }
 
 function drawStorm(d,T){
   const el=document.getElementById('stormchart');
   if(!el) return;
-  const idx=DUR.indexOf(storm.duration);
-  if(idx<0){el.innerHTML='<div class="note">No depth for this duration.</div>';return;}
-  const total=d.depth[idx][RET.indexOf(T)];
+  const total=depthAt(d,storm.duration,T);
   const key=`${storm.season}|${storm.duration}|${storm.pattern}`;
   const draw=p=>{
     if(!p){el.innerHTML='<div class="note">No pattern for this combination.</div>';return;}
     el.innerHTML=hyeto(p,total);
+    const interp=!DUR.includes(storm.duration)?' · depth log-interpolated':'';
     document.getElementById('stormnote').textContent=
       `${SEASON_NAME[storm.season]} · ${storm.duration} h · `+
       `${storm.pattern?'class '+storm.pattern:'median'} · total ${total.toFixed(0)} mm `+
-      `at ${T} yr · ${p.n_events.toLocaleString()} events`;
+      `at ${T} yr · ${p.n_events.toLocaleString()} events · ${p.basis}${interp}`;
   };
   if(patCache[key]){draw(patCache[key]);return;}
   el.innerHTML='<div class="note">Loading pattern…</div>';
@@ -366,9 +428,14 @@ function baseName(d){
 }
 function downloadCSV(d){
   const hasArf=Array.isArray(d.arf);
-  const rows=['duration_h,return_period,depth_mm,lower_mm,upper_mm'+(hasArf?',arf':'')];
-  DUR.forEach((dur,i)=>RET.forEach((T,j)=>rows.push(
-    `${dur},${T},${d.depth[i][j]},${d.lower[i][j]},${d.upper[i][j]}`+(hasArf?`,${d.arf[i][j]}`:''))));
+  const rows=['duration_h,return_period,depth_mm,lower_mm,upper_mm,'
+    +'intensity_mm_h,lower_intensity_mm_h,upper_intensity_mm_h'+(hasArf?',arf':'')];
+  DUR.forEach((dur,i)=>RET.forEach((T,j)=>{
+    const dep=d.depth[i][j], lo=d.lower[i][j], up=d.upper[i][j];
+    rows.push(`${dur},${T},${dep},${lo},${up},`
+      +`${(dep/dur).toFixed(2)},${(lo/dur).toFixed(2)},${(up/dur).toFixed(2)}`
+      +(hasArf?`,${d.arf[i][j]}`:''));
+  }));
   saveFile(baseName(d)+'.csv', rows.join('\n'), 'text/csv;charset=utf-8');
 }
 function downloadJSON(d){
@@ -379,6 +446,7 @@ function updateURL(d,T){
   if(d.area_km2) p.set('area',String(d.area_km2));
   const cv=document.getElementById('climate')?.value||'';
   if(cv){const [s,e]=cv.split('|');p.set('scenario',s);p.set('epoch',e);}
+  if(unit==='intensity') p.set('unit','intensity');
   if(patMeta){p.set('season',storm.season);p.set('sdur',String(storm.duration));
               p.set('spattern',String(storm.pattern));}
   history.replaceState(null,'','?'+p.toString());
@@ -438,6 +506,7 @@ map.on('click',e=>{clearStation();
   const season=(p.get('season')||'').toUpperCase();
   const sdur=parseInt(p.get('sdur'),10), sp=parseInt(p.get('spattern'),10);
   const scen=p.get('scenario'), ep=p.get('epoch');
+  if(p.get('unit')==='intensity') unit='intensity';
   if(season) storm.season=season;
   if(isFinite(sdur)) storm.duration=sdur;
   if(isFinite(sp)) storm.pattern=sp;

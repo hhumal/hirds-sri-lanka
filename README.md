@@ -20,7 +20,7 @@ either. The Data section below says where those live locally.
 | Uncertainty | `national_ddf_1km_uncertainty.nc`, `idf_uncertainty.csv` | 95% band from a full-chain bootstrap |
 | Northern provisional | `northern_provisional.parquet` | Lower band for the five northern districts |
 | Areal reduction | `arf_final.csv` | 1 h – 5 d, 79 – 5,027 km², 25/100-year |
-| Temporal patterns | `temporal_patterns.csv`, `temporal_patterns_multiday.csv` | 6 h – 5 d, four seasons, 10 classes each |
+| Temporal patterns | `temporal_patterns.csv`, `temporal_patterns_multiday.csv` | 1 h – 5 d, four seasons, 10 classes; arbitrary durations interpolated |
 | Climate factors | `climate_factors.csv`, `climate_factors_grid.parquet` | 24 h – 5 d, SSP2-4.5/SSP5-8.5, 2041–2060/2081–2100 |
 | Climate products | `data/04_derived/climate/`, `data/07_products/climate/idf_climate_long.csv` | Scenario/epoch copies of the grid, NetCDF and station tables |
 | Verification | `north_verification.csv`, `homogeneity.csv`, `heterogeneity_h1.csv`, `loo_map_validation.csv` | Gauge and map checks |
@@ -35,10 +35,10 @@ and return period. Jump to a gauge from the station list or click anywhere to ge
 design depths at that point, with the 95% band and the depth-duration curve; entering a
 catchment area applies the areal reduction factor and shows it by duration. A climate
 selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
-result and the map surface. Results can be
-downloaded as CSV or JSON, shared by permalink, and extended into a seasonal design storm
-from the temporal patterns. The JSON endpoints are `/api/query?lon=&lat=&area=`,
-`/api/patterns`, `/api/surface` and `/api/climate`.
+result and the map surface. Results can be switched between depth and intensity, report the
+nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
+seasonal design storm at any duration from 1 to 120 h. The JSON endpoints are
+`/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface` and `/api/climate`.
 
 ## Data
 
@@ -118,6 +118,9 @@ observed — see the caveats.
 10. **Climate factors cover 24 h – 5 d only** — 1–12 h are unchanged. They are 20-year
     window GEV ratios from seven NEX-GDDP-CMIP6 models; 250-year factors are
     extrapolation, and the 0.25° climate grid is coarser than the 1 km surface.
+11. **Temporal patterns are tabulated at 6, 12, 24, 48, 72, 96 and 120 h.** Other
+    durations are interpolated in log-duration; the 1 h pattern is a single hourly
+    interval, and 2–5 h use the 6 h shape rescaled.
 
 ## Licence and attribution
 

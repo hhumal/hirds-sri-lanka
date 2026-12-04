@@ -65,20 +65,60 @@ def pattern_meta():
     durations = {str(s): [int(x) for x in sorted(g.duration_h.unique())]
                  for s, g in p.groupby("season")}
     return {"seasons": sorted(durations), "durations": durations,
-            "patterns": [int(x) for x in sorted(p.pattern.unique())]}
+            "patterns": [int(x) for x in sorted(p.pattern.unique())],
+            "min_h": 1, "max_h": {s: max(v) for s, v in durations.items()},
+            "arbitrary": True}
 
 def pattern_data(season, duration, pattern):
     p = pattern_table()
-    x = p[(p.season == season) & (p.duration_h == duration) &
-          (p.pattern == pattern)].sort_values("hour")
-    if x.empty:
+    sub = p[(p.season == season) & (p.pattern == pattern)]
+    avail = sorted(int(v) for v in sub.duration_h.unique())
+    if not avail or duration < 1 or duration > max(avail):
         return None
+    near = min(avail, key=lambda a: abs(a - duration))
+    row_near = sub[sub.duration_h == near].sort_values("hour")
+    n_events = int(row_near.n_events.iloc[0])
+    peak = float(row_near.peak_share.iloc[0])
+
+    if duration == 1:
+        return {"season": season, "duration_h": 1, "pattern": pattern,
+                "hours": [1], "fraction": [1.0], "cum_pct": [100.0],
+                "peak_share": round(peak, 4), "n_events": n_events,
+                "basis": "single hourly interval", "interpolated": False}
+
+    def curve(dur):
+        x = sub[sub.duration_h == dur].sort_values("hour")
+        return x.hour.to_numpy(float) / dur, x.cum.to_numpy(float)
+
+    t = np.arange(1, duration + 1) / duration
+    if duration in avail:
+        _, c = curve(duration)
+        basis, interp = "tabulated", False
+    elif duration < min(avail):
+        _, c = curve(min(avail))
+        c = np.interp(t, np.arange(1, len(c) + 1) / min(avail), c)
+        basis, interp = f"{min(avail)} h shape rescaled", True
+    else:
+        d1 = max(a for a in avail if a < duration)
+        d2 = min(a for a in avail if a > duration)
+        h1, c1 = curve(d1)
+        h2, c2 = curve(d2)
+        c1 = np.interp(t, h1, c1)
+        c2 = np.interp(t, h2, c2)
+        w = (np.log(duration) - np.log(d1)) / (np.log(d2) - np.log(d1))
+        c = (1 - w) * c1 + w * c2
+        basis, interp = f"interpolated {d1}-{d2} h", True
+
+    c = np.maximum.accumulate(c)
+    c = c / c[-1] * 100
+    frac = np.maximum(np.diff(np.r_[0, c]) / 100, 0)
+    frac = frac / frac.sum()
     return {"season": season, "duration_h": duration, "pattern": pattern,
-            "hours": [int(v) for v in x.hour],
-            "fraction": [round(float(v), 6) for v in x.frac],
-            "cum_pct": [round(float(v), 3) for v in x.cum],
-            "peak_share": round(float(x.peak_share.iloc[0]), 4),
-            "n_events": int(x.n_events.iloc[0])}
+            "hours": list(range(1, duration + 1)),
+            "fraction": [round(float(v), 6) for v in frac],
+            "cum_pct": [round(float(v), 3) for v in c],
+            "peak_share": round(peak, 4), "n_events": n_events,
+            "basis": basis, "interpolated": interp}
 
 def arf_factors(arf, area):
     """ARF for every duration/return period, interpolated in log(area/duration/T)."""
@@ -147,6 +187,12 @@ def query(lon, lat, area=None, scenario=None, epoch=None):
     out["depth"] = [[round(float(v), 1) for v in r] for r in acc["depth"]]
     out["lower"] = [[round(float(v), 1) for v in r] for r in acc["lower"]]
     out["upper"] = [[round(float(v), 1) for v in r] for r in acc["upper"]]
+    out["intensity"] = [[round(float(v) / DUR[i], 2) for v in r]
+                        for i, r in enumerate(acc["depth"])]
+    out["lower_intensity"] = [[round(float(v) / DUR[i], 2) for v in r]
+                              for i, r in enumerate(acc["lower"])]
+    out["upper_intensity"] = [[round(float(v) / DUR[i], 2) for v in r]
+                              for i, r in enumerate(acc["upper"])]
     out["area_km2"] = area
     if area:
         out["arf"] = [[round(float(v), 4) for v in r] for r in Fmat]
