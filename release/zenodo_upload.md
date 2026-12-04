@@ -6,10 +6,10 @@ Create a new upload at zenodo.org → **New upload** → *Software*, then fill:
 |---|---|
 | **Title** | Sri Lanka design-rainfall platform: analysis pipeline |
 | **Resource type** | Software |
-| **Version** | 1.0.0 |
+| **Version** | 1.1.0 |
 | **Language** | English |
 | **Licence** | **Choose one** — MIT, Apache-2.0 or GPL-3.0 are the usual choices for research code. Zenodo will not publish without one. Add the matching `LICENSE` file to the archive. |
-| **Keywords** | design rainfall; intensity-duration-frequency; L-moments; regional frequency analysis; rainfall disaggregation; Sri Lanka |
+| **Keywords** | design rainfall; intensity-duration-frequency; L-moments; regional frequency analysis; rainfall disaggregation; climate change; Sri Lanka |
 | **Funding** | None |
 
 **Description** (paste as-is):
@@ -25,9 +25,10 @@ Create a new upload at zenodo.org → **New upload** → *Software*, then fill:
 > gauge quality score, and a seven-parameter DDF model per station. Surfaces are
 > interpolated to a 1 km grid and made monotone in duration by isotonic pooling.
 > Uncertainty is estimated by bootstrapping the full estimation chain. The pipeline also
-> produces areal reduction factors and seasonal temporal patterns.
+> produces areal reduction factors, seasonal temporal patterns and CMIP6 climate-change
+> factors for 24 h - 5 d under SSP2-4.5 and SSP5-8.5.
 >
-> The code reproduces every figure and table of the accompanying manuscript from the
+> The code reproduces every figure and table of the analysis from the
 > derived data, in dependency order; the README lists the stages.
 >
 > The daily gauge records are owned by the Department of Meteorology, the Irrigation
