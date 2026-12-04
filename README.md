@@ -28,9 +28,13 @@ either. The Data section below says where those live locally.
 
     python -I platform/server.py 8765      ->  http://localhost:8765
 
-Map of the 241 gauges over the district boundaries; click anywhere to get the design
-depths at that point, with the 95% band and the depth-duration curve. Enter a catchment
-area to apply the areal reduction factor. The JSON endpoint is `/api/query?lon=&lat=&area=`.
+Map of the 241 gauges over the selected 1 km depth surface, with a control for duration
+and return period. Jump to a gauge from the station list or click anywhere to get the
+design depths at that point, with the 95% band and the depth-duration curve; entering a
+catchment area applies the areal reduction factor and shows it by duration. Results can be
+downloaded as CSV or JSON, shared by permalink, and extended into a seasonal design storm
+from the temporal patterns. The JSON endpoints are `/api/query?lon=&lat=&area=`,
+`/api/patterns` and `/api/surface`.
 
 ## Data
 

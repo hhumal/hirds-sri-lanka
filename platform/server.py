@@ -19,6 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRID = os.path.join(ROOT, "data", "04_derived", "grid_1km_idf.parquet")
 UNC = os.path.join(ROOT, "data", "04_derived", "national_ddf_1km_uncertainty.nc")
 ARF = os.path.join(ROOT, "data", "04_derived", "arf_final.csv")
+PATTERNS = os.path.join(ROOT, "data", "04_derived", "temporal_patterns.csv")
+PATTERNS_MD = os.path.join(ROOT, "data", "04_derived", "temporal_patterns_multiday.csv")
 DIST = os.path.join(ROOT, "GIS_Data", "admin_boundaries", "lka_admin2.shp")
 STATIONS = os.path.join(ROOT, "data", "07_products", "stations_idf.geojson")
 STATIC = os.path.join(ROOT, "platform", "static")
@@ -26,6 +28,8 @@ STATIC = os.path.join(ROOT, "platform", "static")
 DUR = [1, 2, 3, 6, 12, 24, 48, 72, 96, 120]
 RET = [2, 5, 10, 20, 25, 50, 100, 250]
 RES = 1000.0
+SURFACE_RES = 0.004
+SURFACE_COLORS = ["#fff5eb", "#fde0c5", "#fbb87e", "#f47a3c", "#d63b1f", "#8c1a0a"]
 
 _tr = Transformer.from_crs(4326, 5235, always_xy=True)
 _s = {}
@@ -41,6 +45,58 @@ def state():
         _s["arf"] = pd.read_csv(ARF)
     return _s
 
+def pattern_table():
+    if "pat" not in _s:
+        a = pd.read_csv(PATTERNS)
+        a["frac"] = a["fraction_corrected"]
+        a["cum"] = a["cum_pct_corrected"]
+        b = pd.read_csv(PATTERNS_MD)
+        b["frac"] = b["fraction"]
+        b["cum"] = b["cum_pct"]
+        cols = ["season", "duration_h", "pattern", "hour", "frac", "cum",
+                "peak_share", "n_events"]
+        _s["pat"] = pd.concat([a[cols], b[cols]], ignore_index=True)
+    return _s["pat"]
+
+def pattern_meta():
+    p = pattern_table()
+    durations = {str(s): [int(x) for x in sorted(g.duration_h.unique())]
+                 for s, g in p.groupby("season")}
+    return {"seasons": sorted(durations), "durations": durations,
+            "patterns": [int(x) for x in sorted(p.pattern.unique())]}
+
+def pattern_data(season, duration, pattern):
+    p = pattern_table()
+    x = p[(p.season == season) & (p.duration_h == duration) &
+          (p.pattern == pattern)].sort_values("hour")
+    if x.empty:
+        return None
+    return {"season": season, "duration_h": duration, "pattern": pattern,
+            "hours": [int(v) for v in x.hour],
+            "fraction": [round(float(v), 6) for v in x.frac],
+            "cum_pct": [round(float(v), 3) for v in x.cum],
+            "peak_share": round(float(x.peak_share.iloc[0]), 4),
+            "n_events": int(x.n_events.iloc[0])}
+
+def arf_factors(arf, area):
+    """ARF for every duration/return period, interpolated in log(area/duration/T)."""
+    td = sorted(int(x) for x in arf.duration_h.unique())
+    tt = sorted(int(x) for x in arf.return_period.unique())
+    base = {}
+    for t in tt:
+        vals = []
+        for dd in td:
+            st = arf[(arf.duration_h == dd) & (arf.return_period == t)].sort_values("area_km2")
+            vals.append(float(np.interp(np.log(max(area, st.area_km2.min())),
+                                        np.log(st.area_km2), st.arf)))
+        base[t] = vals
+    out = {}
+    for d in DUR:
+        at_t = {t: float(np.interp(np.log(d), np.log(td), base[t])) for t in tt}
+        out[d] = {T: float(np.interp(np.log(T), np.log(tt), [at_t[t] for t in tt]))
+                  for T in RET}
+    return out
+
 def query(lon, lat, area=None):
     s = state()
     g = s["grid"]
@@ -52,26 +108,16 @@ def query(lon, lat, area=None):
     out = {"lon": lon, "lat": lat, "elev_m": round(float(row.elev), 1),
            "cell": {"x": round(float(row.x), 0), "y": round(float(row.y), 0)},
            "durations": DUR, "returns": RET, "depth": [], "lower": [], "upper": []}
+    fac_by = arf_factors(s["arf"], area) if area else None
     D = np.zeros((len(DUR), len(RET))); L = np.zeros_like(D); U = np.zeros_like(D)
+    Fmat = np.ones_like(D)
     for a, d in enumerate(DUR):
         for b, T in enumerate(RET):
             v = float(row[f"d{d}h_T{T}"])
             lo = float(s["unc"].lower_ratio.sel(duration_h=d, return_period=T).values[rw, col])
             up = float(s["unc"].upper_ratio.sel(duration_h=d, return_period=T).values[rw, col])
-            fac = 1.0
-            if area:
-                # ARF is tabulated only at 25 and 100 years, so interpolate across
-                # return period as well as area; otherwise most periods get no
-                # reduction and the curve stops being monotone
-                sd = s["arf"][s["arf"].duration_h == d]
-                if len(sd):
-                    Ts = np.array(sorted(sd.return_period.unique()), float)
-                    vals = []
-                    for t in Ts:
-                        st_ = sd[sd.return_period == t].sort_values("area_km2")
-                        vals.append(float(np.interp(np.log(max(area, st_.area_km2.min())),
-                                                    np.log(st_.area_km2), st_.arf)))
-                    fac = float(np.interp(np.log(T), np.log(Ts), vals))
+            fac = fac_by[d][T] if fac_by else 1.0
+            Fmat[a, b] = fac
             D[a, b], L[a, b], U[a, b] = v * fac, v * lo * fac, v * up * fac
     acc = {}
     for key, M in (("depth", D), ("lower", L), ("upper", U)):
@@ -83,7 +129,63 @@ def query(lon, lat, area=None):
     out["lower"] = [[round(float(v), 1) for v in r] for r in acc["lower"]]
     out["upper"] = [[round(float(v), 1) for v in r] for r in acc["upper"]]
     out["area_km2"] = area
+    if area:
+        out["arf"] = [[round(float(v), 4) for v in r] for r in Fmat]
     return out
+
+def surface(duration, T):
+    """PNG overlay of one depth field, reprojected to lon/lat and cached."""
+    state()
+    key = (duration, T)
+    cache = _s.setdefault("surf", {})
+    if key in cache:
+        return cache[key]
+    import io
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject, Resampling, transform_bounds
+    from matplotlib.colors import LinearSegmentedColormap
+    from PIL import Image
+
+    g = _s["grid"]
+    v = g[f"d{duration}h_T{T}"].to_numpy("float32")
+    x0, x1 = float(g.x.min()), float(g.x.max())
+    y0, y1 = float(g.y.min()), float(g.y.max())
+    nx = int(round((x1 - x0) / RES)) + 1
+    ny = int(round((y1 - y0) / RES)) + 1
+    arr = np.full((ny, nx), np.nan, "float32")
+    i = np.rint((g.x.to_numpy() - x0) / RES).astype(int)
+    j = np.rint((g.y.to_numpy() - y0) / RES).astype(int)
+    arr[j, i] = v
+    src = np.flipud(arr)
+    src_tr = from_origin(x0 - RES / 2, y1 + RES / 2, RES, RES)
+    west, south, east, north = transform_bounds(
+        "EPSG:5235", "EPSG:4326", x0 - RES / 2, y0 - RES / 2,
+        x1 + RES / 2, y1 + RES / 2)
+    w = int(np.ceil((east - west) / SURFACE_RES))
+    h = int(np.ceil((north - south) / SURFACE_RES))
+    dst = np.full((h, w), np.nan, "float32")
+    reproject(src, dst, src_transform=src_tr, src_crs="EPSG:5235",
+              dst_transform=from_origin(west, north, SURFACE_RES, SURFACE_RES),
+              dst_crs="EPSG:4326", resampling=Resampling.bilinear,
+              src_nodata=np.nan, dst_nodata=np.nan)
+    vmin, vmax = float(np.nanmin(v)), float(np.nanmax(v))
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    cmap = LinearSegmentedColormap.from_list("sl_depth", SURFACE_COLORS)
+    t = np.clip((dst - vmin) / (vmax - vmin), 0, 1)
+    rgba = cmap(t, bytes=True)
+    rgba[..., 3] = np.where(np.isfinite(dst), 230, 0).astype("uint8")
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True)
+    colors = ["#%02x%02x%02x" % tuple(int(round(255 * c)) for c in cmap(q)[:3])
+              for q in (0.0, .25, .5, .75, 1.0)]
+    meta = {"duration_h": duration, "return_period": T,
+            "png": f"/api/surface.png?duration={duration}&T={T}",
+            "bounds": [[south, west], [north, east]],
+            "vmin": round(vmin, 1), "vmax": round(vmax, 1),
+            "colors": colors, "units": "mm"}
+    cache[key] = (buf.getvalue(), meta)
+    return cache[key]
 
 def districts():
     if "dist" not in _s:
@@ -117,6 +219,23 @@ class Handler(BaseHTTPRequestHandler):
             elif p.path == "/api/stations":
                 with open(STATIONS, "rb") as f:
                     self._send(200, f.read(), "application/json")
+            elif p.path == "/api/patterns":
+                if not q:
+                    self._send(200, json.dumps(pattern_meta()))
+                else:
+                    data = pattern_data(q.get("season", [""])[0].upper(),
+                                        int(q.get("duration", ["0"])[0]),
+                                        int(q.get("pattern", ["0"])[0]))
+                    if data is None:
+                        self._send(404, json.dumps({"error": "no pattern for that combination"}))
+                    else:
+                        self._send(200, json.dumps(data))
+            elif p.path == "/api/surface":
+                _, meta = surface(int(q["duration"][0]), int(q["T"][0]))
+                self._send(200, json.dumps(meta))
+            elif p.path == "/api/surface.png":
+                png, _ = surface(int(q["duration"][0]), int(q["T"][0]))
+                self._send(200, png, "image/png")
             else:
                 self._send(404, json.dumps({"error": "not found"}))
         except KeyError as e:
