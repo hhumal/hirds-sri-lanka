@@ -21,6 +21,8 @@ UNC = os.path.join(ROOT, "data", "04_derived", "national_ddf_1km_uncertainty.nc"
 ARF = os.path.join(ROOT, "data", "04_derived", "arf_final.csv")
 PATTERNS = os.path.join(ROOT, "data", "04_derived", "temporal_patterns.csv")
 PATTERNS_MD = os.path.join(ROOT, "data", "04_derived", "temporal_patterns_multiday.csv")
+CLIMATE = os.path.join(ROOT, "data", "04_derived", "climate_factors.csv")
+CLIMATE_DURS = [24, 48, 72, 96, 120]
 DIST = os.path.join(ROOT, "GIS_Data", "admin_boundaries", "lka_admin2.shp")
 STATIONS = os.path.join(ROOT, "data", "07_products", "stations_idf.geojson")
 STATIC = os.path.join(ROOT, "platform", "static")
@@ -97,7 +99,22 @@ def arf_factors(arf, area):
                   for T in RET}
     return out
 
-def query(lon, lat, area=None):
+def climate_table():
+    if "clim" not in _s:
+        d = pd.read_csv(CLIMATE)
+        _s["clim"] = {(int(r.duration_h), int(r.return_period), r.scenario, r.epoch):
+                      float(r.factor) for r in d.itertuples()}
+    return _s["clim"]
+
+def climate_meta():
+    combos = sorted({(s, e) for (_, _, s, e) in climate_table()})
+    return {"combos": [{"scenario": s, "epoch": e} for s, e in combos],
+            "durations_h": CLIMATE_DURS}
+
+def climate_ok(scenario, epoch):
+    return (scenario, epoch) in {(s, e) for (_, _, s, e) in climate_table()}
+
+def query(lon, lat, area=None, scenario=None, epoch=None):
     s = state()
     g = s["grid"]
     x, y = _tr.transform(lon, lat)
@@ -109,6 +126,7 @@ def query(lon, lat, area=None):
            "cell": {"x": round(float(row.x), 0), "y": round(float(row.y), 0)},
            "durations": DUR, "returns": RET, "depth": [], "lower": [], "upper": []}
     fac_by = arf_factors(s["arf"], area) if area else None
+    clim = climate_table() if scenario and epoch else {}
     D = np.zeros((len(DUR), len(RET))); L = np.zeros_like(D); U = np.zeros_like(D)
     Fmat = np.ones_like(D)
     for a, d in enumerate(DUR):
@@ -117,8 +135,9 @@ def query(lon, lat, area=None):
             lo = float(s["unc"].lower_ratio.sel(duration_h=d, return_period=T).values[rw, col])
             up = float(s["unc"].upper_ratio.sel(duration_h=d, return_period=T).values[rw, col])
             fac = fac_by[d][T] if fac_by else 1.0
+            cf = clim.get((d, T, scenario, epoch), 1.0) if clim else 1.0
             Fmat[a, b] = fac
-            D[a, b], L[a, b], U[a, b] = v * fac, v * lo * fac, v * up * fac
+            D[a, b], L[a, b], U[a, b] = v * fac * cf, v * lo * fac * cf, v * up * fac * cf
     acc = {}
     for key, M in (("depth", D), ("lower", L), ("upper", U)):
         A = M
@@ -131,12 +150,14 @@ def query(lon, lat, area=None):
     out["area_km2"] = area
     if area:
         out["arf"] = [[round(float(v), 4) for v in r] for r in Fmat]
+    if scenario and epoch:
+        out["climate"] = {"scenario": scenario, "epoch": epoch}
     return out
 
-def surface(duration, T):
+def surface(duration, T, scenario=None, epoch=None):
     """PNG overlay of one depth field, reprojected to lon/lat and cached."""
     state()
-    key = (duration, T)
+    key = (duration, T, scenario, epoch)
     cache = _s.setdefault("surf", {})
     if key in cache:
         return cache[key]
@@ -148,6 +169,9 @@ def surface(duration, T):
 
     g = _s["grid"]
     v = g[f"d{duration}h_T{T}"].to_numpy("float32")
+    factor = climate_table().get((duration, T, scenario, epoch), 1.0) \
+        if scenario and epoch else 1.0
+    v = v * factor
     x0, x1 = float(g.x.min()), float(g.x.max())
     y0, y1 = float(g.y.min()), float(g.y.max())
     nx = int(round((x1 - x0) / RES)) + 1
@@ -180,10 +204,14 @@ def surface(duration, T):
     colors = ["#%02x%02x%02x" % tuple(int(round(255 * c)) for c in cmap(q)[:3])
               for q in (0.0, .25, .5, .75, 1.0)]
     meta = {"duration_h": duration, "return_period": T,
-            "png": f"/api/surface.png?duration={duration}&T={T}",
+            "png": f"/api/surface.png?duration={duration}&T={T}"
+                   + (f"&scenario={scenario}&epoch={epoch}" if scenario and epoch else ""),
             "bounds": [[south, west], [north, east]],
             "vmin": round(vmin, 1), "vmax": round(vmax, 1),
-            "colors": colors, "units": "mm"}
+            "colors": colors, "units": "mm", "factor": round(factor, 4)}
+    if scenario and epoch:
+        meta["scenario"] = scenario
+        meta["epoch"] = epoch
     cache[key] = (buf.getvalue(), meta)
     return cache[key]
 
@@ -213,7 +241,12 @@ class Handler(BaseHTTPRequestHandler):
             elif p.path == "/api/query":
                 lon = float(q["lon"][0]); lat = float(q["lat"][0])
                 area = float(q["area"][0]) if q.get("area") and float(q["area"][0]) > 0 else None
-                self._send(200, json.dumps(query(lon, lat, area)))
+                scenario = (q.get("scenario", [""])[0] or None)
+                epoch = (q.get("epoch", [""])[0] or None)
+                if (scenario or epoch) and not (scenario and epoch and climate_ok(scenario, epoch)):
+                    self._send(400, json.dumps({"error": "unknown climate scenario/epoch"}))
+                else:
+                    self._send(200, json.dumps(query(lon, lat, area, scenario, epoch)))
             elif p.path == "/api/districts":
                 self._send(200, json.dumps(districts()))
             elif p.path == "/api/stations":
@@ -230,12 +263,24 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(404, json.dumps({"error": "no pattern for that combination"}))
                     else:
                         self._send(200, json.dumps(data))
+            elif p.path == "/api/climate":
+                self._send(200, json.dumps(climate_meta()))
             elif p.path == "/api/surface":
-                _, meta = surface(int(q["duration"][0]), int(q["T"][0]))
-                self._send(200, json.dumps(meta))
+                scenario = (q.get("scenario", [""])[0] or None)
+                epoch = (q.get("epoch", [""])[0] or None)
+                if (scenario or epoch) and not (scenario and epoch and climate_ok(scenario, epoch)):
+                    self._send(400, json.dumps({"error": "unknown climate scenario/epoch"}))
+                else:
+                    _, meta = surface(int(q["duration"][0]), int(q["T"][0]), scenario, epoch)
+                    self._send(200, json.dumps(meta))
             elif p.path == "/api/surface.png":
-                png, _ = surface(int(q["duration"][0]), int(q["T"][0]))
-                self._send(200, png, "image/png")
+                scenario = (q.get("scenario", [""])[0] or None)
+                epoch = (q.get("epoch", [""])[0] or None)
+                if (scenario or epoch) and not (scenario and epoch and climate_ok(scenario, epoch)):
+                    self._send(400, json.dumps({"error": "unknown climate scenario/epoch"}))
+                else:
+                    png, _ = surface(int(q["duration"][0]), int(q["T"][0]), scenario, epoch)
+                    self._send(200, png, "image/png")
             else:
                 self._send(404, json.dumps({"error": "not found"}))
         except KeyError as e:

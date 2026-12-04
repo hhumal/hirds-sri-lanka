@@ -72,6 +72,17 @@
     <div class="stmeta" id="stationMeta"></div>
   </div>
   <div class="panel">
+    <label for="climate">Climate scenario</label>
+    <select id="climate">
+      <option value="">Present day</option>
+      <option value="ssp245|2041-2060">SSP2-4.5 · 2041–2060</option>
+      <option value="ssp245|2081-2100">SSP2-4.5 · 2081–2100</option>
+      <option value="ssp585|2041-2060">SSP5-8.5 · 2041–2060</option>
+      <option value="ssp585|2081-2100">SSP5-8.5 · 2081–2100</option>
+    </select>
+    <div class="note">Applied to 24 h–5 d only; 1–12 h unchanged.</div>
+  </div>
+  <div class="panel">
     <label for="lon">Coordinates</label>
     <div class="row">
       <div><input id="lon" value="79.87" step="0.01"></div>
@@ -88,6 +99,16 @@
 </div>
 <script>
 const DUR=[1,2,3,6,12,24,48,72,96,120], RET=[2,5,10,20,25,50,100,250];
+const CLIM_LABEL={ssp245:'SSP2-4.5',ssp585:'SSP5-8.5'};
+function climateQuery(){
+  const v=document.getElementById('climate')?.value||'';
+  if(!v) return '';
+  const [s,e]=v.split('|');
+  return `&scenario=${encodeURIComponent(s)}&epoch=${encodeURIComponent(e)}`;
+}
+function climateText(d){
+  return d.climate?`${CLIM_LABEL[d.climate.scenario]||d.climate.scenario} · ${d.climate.epoch}`:'';
+}
 const map=L.map('map',{zoomControl:true}).setView([7.6,80.7],7.4);
 fetch('/api/districts').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{style:{color:'#7d8b99',weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
@@ -138,7 +159,8 @@ legend.onAdd=()=>{legendDiv=L.DomUtil.create('div','legend');return legendDiv;};
 legend.addTo(map);
 function updateLegend(m){
   if(!legendDiv) return;
-  const label=`${m.return_period}-yr ${m.duration_h>=48?(m.duration_h/24)+' d':m.duration_h+' h'} depth (mm)`;
+  const label=`${m.return_period}-yr ${m.duration_h>=48?(m.duration_h/24)+' d':m.duration_h+' h'} depth (mm)`
+    +(m.scenario?` · ${CLIM_LABEL[m.scenario]||m.scenario} ${m.epoch}`:'');
   legendDiv.innerHTML=`<b>${label}</b>
     <div style="height:10px;border-radius:2px;margin:5px 0 3px;
       background:linear-gradient(90deg,${m.colors.join(',')})"></div>
@@ -171,7 +193,7 @@ function loadSurface(){
   const dur=+document.getElementById('surfdur').value;
   const T=+document.getElementById('surfT').value;
   const op=+document.getElementById('surfop').value/100;
-  fetch(`/api/surface?duration=${dur}&T=${T}`).then(r=>r.json()).then(m=>{
+  fetch(`/api/surface?duration=${dur}&T=${T}${climateQuery()}`).then(r=>r.json()).then(m=>{
     if(seq!==surfSeq) return;
     if(!surfLayer){
       surfLayer=L.imageOverlay(m.png,m.bounds,{opacity:op,pane:'surfacePane',interactive:false}).addTo(map);
@@ -186,6 +208,12 @@ document.getElementById('surfT').addEventListener('change',loadSurface);
 document.getElementById('surfon').addEventListener('change',loadSurface);
 document.getElementById('surfop').addEventListener('input',e=>{
   if(surfLayer) surfLayer.setOpacity(+e.target.value/100);
+});
+document.getElementById('climate').addEventListener('change',()=>{
+  const lon=parseFloat(document.getElementById('lon').value);
+  const lat=parseFloat(document.getElementById('lat').value);
+  if(lastResult && isFinite(lon) && isFinite(lat)) ask(lon,lat,lastResult.T);
+  loadSurface();
 });
 loadSurface();
 setTimeout(()=>map.invalidateSize(),60);
@@ -245,7 +273,7 @@ function render(d, T){
   document.getElementById('result').innerHTML=`
     <label>Result</label>
     <div style="font-size:12px">${d.lon.toFixed(3)}, ${d.lat.toFixed(3)} · ${d.elev_m.toFixed(0)} m
-      ${d.area_km2?` · ${d.area_km2} km² areal`:''}</div>
+      ${d.area_km2?` · ${d.area_km2} km² areal`:''}${d.climate?` · ${climateText(d)}`:''}</div>
     <select id="tret">${RET.map(t=>`<option value="${t}" ${t===T?'selected':''}>${t}-year return period</option>`).join('')}</select>
     <div class="actions">
       <button id="dlcsv" title="All durations and return periods">CSV</button>
@@ -256,7 +284,8 @@ function render(d, T){
     ${chart(d,T)}
     <table><thead><tr><th>h</th><th>depth</th><th>95% band</th>${hasArf?'<th>ARF</th>':''}</tr></thead><tbody>${rows}</tbody></table>
     <div class="note">Millimetres. Band is the full-chain bootstrap; upper ratio clipped at 2.5×.
-      ${hasArf?'ARF is interpolated; sub-daily values are held at the smallest tabulated area (79–387 km²).':''}</div>
+      ${hasArf?'ARF is interpolated; sub-daily values are held at the smallest tabulated area (79–387 km²).':''}
+      ${d.climate?'Climate factors applied to 24 h–5 d; 1–12 h unchanged.':''}</div>
     ${stormSection()}`;
   document.getElementById('tret').onchange=e=>render(d, Number(e.target.value));
   document.getElementById('dlcsv').onclick=()=>downloadCSV(d);
@@ -348,6 +377,8 @@ function downloadJSON(d){
 function updateURL(d,T){
   const p=new URLSearchParams({lon:d.lon.toFixed(3),lat:d.lat.toFixed(3),T:String(T)});
   if(d.area_km2) p.set('area',String(d.area_km2));
+  const cv=document.getElementById('climate')?.value||'';
+  if(cv){const [s,e]=cv.split('|');p.set('scenario',s);p.set('epoch',e);}
   if(patMeta){p.set('season',storm.season);p.set('sdur',String(storm.duration));
               p.set('spattern',String(storm.pattern));}
   history.replaceState(null,'','?'+p.toString());
@@ -376,7 +407,7 @@ function ask(lon,lat,T){
     return;
   }
   const area=parseFloat(document.getElementById('area').value);
-  const qs=`/api/query?lon=${lon}&lat=${lat}`+(isFinite(area)&&area>0?`&area=${area}`:'');
+  const qs=`/api/query?lon=${lon}&lat=${lat}`+(isFinite(area)&&area>0?`&area=${area}`:'')+climateQuery();
   const go=document.getElementById('go'), result=document.getElementById('result');
   go.disabled=true; go.textContent='Querying…';
   result.innerHTML='<div class="note">Querying…</div>';
@@ -406,9 +437,14 @@ map.on('click',e=>{clearStation();
   const area=parseFloat(p.get('area')), T=parseInt(p.get('T'),10);
   const season=(p.get('season')||'').toUpperCase();
   const sdur=parseInt(p.get('sdur'),10), sp=parseInt(p.get('spattern'),10);
+  const scen=p.get('scenario'), ep=p.get('epoch');
   if(season) storm.season=season;
   if(isFinite(sdur)) storm.duration=sdur;
   if(isFinite(sp)) storm.pattern=sp;
+  if(scen&&ep){
+    const sel=document.getElementById('climate'), v=scen+'|'+ep;
+    if([...sel.options].some(o=>o.value===v)){sel.value=v;loadSurface();}
+  }
   if(!isFinite(lon)||!isFinite(lat)) return;
   document.getElementById('lon').value=lon.toFixed(3);
   document.getElementById('lat').value=lat.toFixed(3);

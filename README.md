@@ -21,6 +21,8 @@ either. The Data section below says where those live locally.
 | Northern provisional | `northern_provisional.parquet` | Lower band for the five northern districts |
 | Areal reduction | `arf_final.csv` | 1 h – 5 d, 79 – 5,027 km², 25/100-year |
 | Temporal patterns | `temporal_patterns.csv`, `temporal_patterns_multiday.csv` | 6 h – 5 d, four seasons, 10 classes each |
+| Climate factors | `climate_factors.csv`, `climate_factors_grid.parquet` | 24 h – 5 d, SSP2-4.5/SSP5-8.5, 2041–2060/2081–2100 |
+| Climate products | `data/04_derived/climate/`, `data/07_products/climate/idf_climate_long.csv` | Scenario/epoch copies of the grid, NetCDF and station tables |
 | Verification | `north_verification.csv`, `homogeneity.csv`, `heterogeneity_h1.csv`, `loo_map_validation.csv` | Gauge and map checks |
 | Benchmarks | `benchmark_ponrajah.csv`, `benchmark_iesl_full.csv`, `benchmark_iresh2024.csv` | Against published Sri Lankan curves |
 
@@ -31,10 +33,12 @@ either. The Data section below says where those live locally.
 Map of the 241 gauges over the selected 1 km depth surface, with a control for duration
 and return period. Jump to a gauge from the station list or click anywhere to get the
 design depths at that point, with the 95% band and the depth-duration curve; entering a
-catchment area applies the areal reduction factor and shows it by duration. Results can be
+catchment area applies the areal reduction factor and shows it by duration. A climate
+selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
+result and the map surface. Results can be
 downloaded as CSV or JSON, shared by permalink, and extended into a seasonal design storm
 from the temporal patterns. The JSON endpoints are `/api/query?lon=&lat=&area=`,
-`/api/patterns` and `/api/surface`.
+`/api/patterns`, `/api/surface` and `/api/climate`.
 
 ## Data
 
@@ -69,6 +73,7 @@ previous one; the order below is the order that works.
 | 13. Products | `export_idf_tables.py`, `northern_provisional.py` | `data/07_products/` |
 | 14. Verification | `verify_north.py`, `homogeneity_test.py`, `heterogeneity_h1.py`, `loo_map_validation.py` | check tables |
 | 15. Sensitivity | `sensitivity_shape_correction.py` | `sensitivity_shape_correction*.csv` |
+| 16. Climate change | `fetch_nexgddp.py`, `climate_factors.py`, `apply_climate_factors.py` | factor tables, scenario/epoch products |
 
 Setting `SHAPE_SCALE=0.5` on stage 15 runs a half-strength correction.
 
@@ -91,6 +96,8 @@ observed — see the caveats.
 - Leave-one-gauge-out error: **8.7-10.2%** median at the 100-year level (12.8% when interpolating depth fields rather than parameters)
 - ARF 100-yr 24 h: 0.92 at 79 km² → 0.70 at 5,027 km²
 - Homogeneity: 42.5% of neighbourhoods acceptably homogeneous
+- Climate-change factors for 24 h – 5 d: 1.06–1.19 at 100 yr under SSP2-4.5 mid-century,
+  rising to 1.22–1.37 under SSP5-8.5 late-century
 
 ## Caveats
 
@@ -108,6 +115,9 @@ observed — see the caveats.
 8. **250-year** return period is extrapolation beyond the records.
 9. **MSWEP is CC BY-NC 4.0** — non-commercial. Commercial use requires a licence from
    GloH2O. Cite Wang et al. (2026).
+10. **Climate factors cover 24 h – 5 d only** — 1–12 h are unchanged. They are 20-year
+    window GEV ratios from seven NEX-GDDP-CMIP6 models; 250-year factors are
+    extrapolation, and the 0.25° climate grid is coarser than the 1 km surface.
 
 ## Licence and attribution
 
