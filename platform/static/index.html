@@ -292,6 +292,36 @@ function niceStep(v){
   return n*p;
 }
 
+function pchip(xs, ys, n=240){
+  const m=xs.length, h=[], delta=[];
+  for(let i=0;i<m-1;i++){
+    h.push(xs[i+1]-xs[i]);
+    delta.push((ys[i+1]-ys[i])/h[i]);
+  }
+  const d=new Array(m);
+  d[0]=delta[0]; d[m-1]=delta[m-2];
+  for(let i=1;i<m-1;i++){
+    if(delta[i-1]*delta[i]<=0) d[i]=0;
+    else {
+      const w1=2*h[i]+h[i-1], w2=h[i]+2*h[i-1];
+      d[i]=(w1+w2)/(w1/delta[i-1]+w2/delta[i]);
+    }
+  }
+  const out=[];
+  for(let i=0;i<m-1;i++){
+    const steps=Math.max(2,Math.round(n*(h[i]/(xs[m-1]-xs[0]))));
+    for(let s=0;s<steps;s++){
+      const t=s/steps;
+      const h00=(1+2*t)*(1-t)*(1-t), h10=t*(1-t)*(1-t);
+      const h01=t*t*(3-2*t), h11=t*t*(t-1);
+      out.push([xs[i]+t*h[i],
+        h00*ys[i]+h10*h[i]*d[i]+h01*ys[i+1]+h11*h[i]*d[i+1]]);
+    }
+  }
+  out.push([xs[m-1],ys[m-1]]);
+  return out;
+}
+
 function chart(d, T, isInt){
   const j=RET.indexOf(T), w=300, h=180, m={l:50,r:10,t:14,b:38};
   const xs=DUR.map(v=>Math.log10(v));
@@ -304,9 +334,21 @@ function chart(d, T, isInt){
   const yticks=[]; for(let v=0;v<=ymax+1e-9;v+=step) yticks.push(v);
   const px=v=>m.l+(v-xmin)/(xmax-xmin)*(w-m.l-m.r);
   const py=v=>h-m.b-v/ymax*(h-m.t-m.b);
-  const line=a=>a.map((v,i)=>`${i?'L':'M'}${px(xs[i]).toFixed(1)},${py(v).toFixed(1)}`).join('');
-  const area=line(hi)+line([...lo].reverse()).replace('M','L')+'Z';
+  const hiPts=pchip(xs,hi), loPts=pchip(xs,lo), midPts=pchip(xs,mid);
+  const path=a=>a.map(([x,y],i)=>`${i?'L':'M'}${px(x).toFixed(1)},${py(y).toFixed(1)}`).join('');
+  const area=path(hiPts)+[...loPts].reverse().map(([x,y])=>
+    `L${px(x).toFixed(1)},${py(y).toFixed(1)}`).join('')+'Z';
   const labeled=new Set([1,2,3,6,12,24,48,72,120]);
+  const minor=[];
+  for(let e=0;e<=2;e++){
+    const p=Math.pow(10,e);
+    for(let m=2;m<=9;m++){
+      const v=m*p;
+      if(v>1&&v<120&&!labeled.has(v)) minor.push(v);
+    }
+  }
+  const xminor=minor.map(v=>{const x=px(Math.log10(v));
+    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="#f4f8fc"/>`}).join('');
   const xg=DUR.filter(v=>labeled.has(v)).map(v=>{const x=px(Math.log10(v));
     return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="#eef4f9"/>`}).join('');
   const xticks=DUR.map(v=>{const x=px(Math.log10(v));
@@ -317,11 +359,11 @@ function chart(d, T, isInt){
     <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="#5d6b7a">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
   const ytitle=isInt?'Rainfall intensity (mm/h)':'Rainfall depth (mm)';
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Depth-duration curve">
-    ${xg}${yg}
+    ${xminor}${xg}${yg}
     <path d="${area}" fill="#1f5f8b" fill-opacity=".12" stroke="none"/>
-    <path d="${line(mid)}" fill="none" stroke="#1f5f8b" stroke-width="1.8"/>
-    <path d="${line(lo)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
-    <path d="${line(hi)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
+    <path d="${path(midPts)}" fill="none" stroke="#1f5f8b" stroke-width="1.8"/>
+    <path d="${path(loPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
+    <path d="${path(hiPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
     <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
     <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
     <g font-size="8" fill="#5d6b7a" pointer-events="none">
