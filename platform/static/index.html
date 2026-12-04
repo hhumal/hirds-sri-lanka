@@ -4,13 +4,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>document.documentElement.dataset.theme=localStorage.getItem('hirds-theme')==='traditional'?'traditional':'modern';</script>
 <style>
-  :root{--ink:#16222e;--muted:#5a6d7d;--line:#d3dfe9;--accent:#1f5f8b;--bg:#eef4f9}
+  :root{--ink:#16222e;--muted:#5a6d7d;--line:#d3dfe9;--accent:#1f5f8b;--bg:#eef4f9;
+        --panel:#fff;--chart:#1f5f8b;--chart2:#1d2733;--grid:#e6eff7;--gridminor:#f4f8fc;
+        --mapbg:#e7eff6;--soft:#e6eff7;--softhover:#d8e6f2}
+  :root[data-theme="traditional"]{--ink:#2e241c;--muted:#6b5b4b;--line:#c9b8a4;
+        --accent:#6b4f3a;--bg:#f2ecdf;--panel:#fbf7ef;--chart:#2f5d50;--chart2:#3b3026;
+        --grid:#e9e1d4;--gridminor:#f3ede2;--mapbg:#e6dfd2;--soft:#ece3d5;--softhover:#e0d4c2}
   *{box-sizing:border-box}
   body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+  :root[data-theme="traditional"] body,
+  :root[data-theme="traditional"] input,
+  :root[data-theme="traditional"] select,
+  :root[data-theme="traditional"] button,
+  :root[data-theme="traditional"] .leaflet-popup-content{font-family:Georgia,"Times New Roman",serif}
+  :root[data-theme="traditional"] h1{font-variant:small-caps;letter-spacing:.03em}
+  :root[data-theme="traditional"] header{border-bottom:3px double var(--line)}
+  :root[data-theme="traditional"] .leaflet-tile-pane{filter:sepia(.35) saturate(.8) contrast(.95)}
+  :root[data-theme="traditional"] .leaflet-popup-content-wrapper,
+  :root[data-theme="traditional"] .leaflet-popup-tip{background:var(--panel);color:var(--ink)}
+  :root[data-theme="traditional"] .leaflet-control-zoom a,
+  :root[data-theme="traditional"] .leaflet-control-layers{background:var(--panel);color:var(--ink);border-color:var(--line)}
   #app{display:flex;height:100vh}
-  #side{width:330px;min-width:330px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
-  #map{flex:1;min-width:240px;background:#e7eff6}
+  #side{width:330px;min-width:330px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
+  #map{flex:1;min-width:240px;background:var(--mapbg)}
   header{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;
          justify-content:space-between;align-items:flex-start;gap:8px}
   h1{font-size:16px;margin:0 0 2px}
@@ -19,19 +37,19 @@
   label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:4px}
   .row{display:flex;gap:8px}
   .row>div{flex:1}
-  input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+  input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--panel)}
   button{margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;
          background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
   button:hover{filter:brightness(1.07)}
   table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
-  th,td{text-align:right;padding:3px 4px;border-bottom:1px solid #e6eff7}
+  th,td{text-align:right;padding:3px 4px;border-bottom:1px solid var(--grid)}
   th:first-child,td:first-child{text-align:left;color:var(--muted)}
   thead th{color:var(--ink);font-weight:600}
   .band{color:var(--muted);font-size:10px}
   .note{color:var(--muted);font-size:11px;margin-top:8px}
-  .legend{background:#fff;padding:8px 10px;border-radius:5px;font-size:11px;box-shadow:0 1px 4px rgba(0,0,0,.15);min-width:132px}
+  .legend{background:var(--panel);padding:8px 10px;border-radius:5px;font-size:11px;box-shadow:0 1px 4px rgba(0,0,0,.15);min-width:132px}
   .sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
-  .surfctl{background:#fff;padding:8px 9px;border-radius:5px;font-size:11px;
+  .surfctl{background:var(--panel);padding:8px 9px;border-radius:5px;font-size:11px;
            box-shadow:0 1px 4px rgba(0,0,0,.15);width:150px}
   .surfctl b{display:block;margin-bottom:4px}
   .srow{display:flex;gap:4px}
@@ -41,25 +59,28 @@
   .surfctl input[type=range]{width:100%;padding:0;margin:0}
   svg.chart{width:100%;height:auto;aspect-ratio:300/180;margin-top:6px}
   .pick{color:var(--accent)}
-  select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-top:8px}
+  select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-top:8px;background:var(--panel)}
   button:disabled{opacity:.6;cursor:default}
   .actions{display:flex;gap:6px;margin-top:8px}
-  .actions button{margin-top:0;background:#e6eff7;color:var(--ink);font-weight:500;
+  .actions button{margin-top:0;background:var(--soft);color:var(--ink);font-weight:500;
                   font-size:11.5px;padding:7px 4px}
-  .actions button:hover{filter:none;background:#d8e6f2}
+  .actions button:hover{filter:none;background:var(--softhover)}
   .stmeta{color:var(--muted);font-size:11px;margin-top:6px;min-height:14px}
   .nearest{font-size:11px;color:var(--muted);margin-top:6px}
   .nearest a{color:var(--accent);text-decoration:none}
   .gauge-pop{font-size:11px;line-height:1.45}
   .gauge-pop b{font-size:12px}
   .gauge-pop .muted{color:var(--muted)}
+  .hbtns{display:flex;gap:6px;flex:0 0 auto;align-items:flex-start}
+  .themeSel{width:auto;margin:0;padding:5px 6px;font-size:11px;border:1px solid var(--line);
+            border-radius:6px;background:var(--panel);color:var(--ink)}
   .expand{margin:0;flex:0 0 auto;width:auto;padding:5px 8px;border:1px solid var(--line);
-          border-radius:6px;background:#fff;color:var(--accent);font-size:11px;
+          border-radius:6px;background:var(--panel);color:var(--accent);font-size:11px;
           font-weight:600;cursor:pointer}
-  .expand:hover{filter:none;background:#e6f0f8}
+  .expand:hover{filter:none;background:var(--soft)}
   #side.full{position:fixed;inset:0;width:100%;min-width:0;max-height:100vh;z-index:1200;
-             border:0;background:#fff}
-  #side.full header{position:sticky;top:0;z-index:2;background:#fff;width:100%;
+             border:0;background:var(--panel)}
+  #side.full header{position:sticky;top:0;z-index:2;background:var(--panel);width:100%;
                     max-width:1200px;margin:0 auto}
   #side.full .panel:not(#result){display:none}
   #side.full #result{width:100%;max-width:1200px;margin:0 auto;border-bottom:0}
@@ -87,7 +108,13 @@
       <h1>Sri Lanka design rainfall</h1>
       <div class="sub">Depth–duration–frequency, 1 km surface · 241 gauges</div>
     </div>
-    <button id="expand" class="expand" aria-pressed="false">Full page</button>
+    <div class="hbtns">
+      <select id="theme" class="themeSel" aria-label="Theme">
+        <option value="modern">Modern</option>
+        <option value="traditional">Traditional</option>
+      </select>
+      <button id="expand" class="expand" aria-pressed="false">Full page</button>
+    </div>
   </header>
   <div class="panel">
     <label for="station">Jump to a gauge</label>
@@ -122,6 +149,12 @@
 </div>
 <script>
 const DUR=[1,2,3,6,12,24,48,72,96,120], RET=[2,5,10,20,25,50,100,250];
+let theme=document.documentElement.dataset.theme==='traditional'?'traditional':'modern';
+const PALETTE={
+  modern:{line:'#1f5f8b',line2:'#1d2733',text:'#5d6b7a',grid:'#eef4f9',minor:'#f4f8fc'},
+  traditional:{line:'#2f5d50',line2:'#3b3026',text:'#6b5b4b',grid:'#e9e1d4',minor:'#f3ede2'}
+};
+const pal=()=>PALETTE[theme]||PALETTE.modern;
 const CLIM_LABEL={ssp245:'SSP2-4.5',ssp585:'SSP5-8.5'};
 function climateQuery(){
   const v=document.getElementById('climate')?.value||'';
@@ -154,12 +187,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&side.classList.contains('full')) toggleFull();
 });
 fetch('/api/districts').then(r=>r.json()).then(g=>{
-  L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
-  L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false}}).addTo(map);
+  L.geoJSON(g,{style:{color:pal().text,weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
+  L.geoJSON(g,{style:{color:pal().grid,weight:.3,fill:false}}).addTo(map);
 });
 const stations={}, stationList=[], stationLayers={};
 fetch('/api/stations').then(r=>r.json()).then(g=>{
-  L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:'#2f4356',
+  L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:pal().line2,
     fillOpacity:.55}), onEachFeature:(f,l)=>{
       stationLayers[f.properties.id]=l;
       l.bindTooltip(f.properties.name,{direction:'top'});
@@ -250,6 +283,16 @@ const SEASON_NAME={FIM:'First inter-monsoon (Mar–Apr)',SWM:'Southwest monsoon 
 const SEASON_SHORT={FIM:'FIM · Mar–Apr',SWM:'SWM · May–Sep',
                     SIM:'SIM · Oct–Nov',NEM:'NEM · Dec–Feb'};
 let patMeta=null, lastResult=null;
+const themeSel=document.getElementById('theme');
+themeSel.value=theme;
+themeSel.onchange=e=>{
+  theme=e.target.value;
+  document.documentElement.dataset.theme=theme;
+  localStorage.setItem('hirds-theme',theme);
+  Object.values(stationLayers).forEach(l=>l.setStyle({fillColor:pal().line2}));
+  if(marker) marker.setStyle({fillColor:pal().line2});
+  if(lastResult) render(lastResult.d,lastResult.T);
+};
 let unit='depth';
 const storm={season:'SWM',duration:24,pattern:0};
 const patCache={};
@@ -270,7 +313,7 @@ function updateLegend(m){
   legendDiv.innerHTML=`<b>${label}</b>
     <div style="height:10px;border-radius:2px;margin:5px 0 3px;
       background:linear-gradient(90deg,${m.colors.join(',')})"></div>
-    <div style="display:flex;justify-content:space-between;font-size:10px;color:#5d6b7a">
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
       <span>${m.vmin.toFixed(0)}</span><span>${((m.vmin+m.vmax)/2).toFixed(0)}</span><span>${m.vmax.toFixed(0)}</span></div>`;
 }
 
@@ -363,6 +406,7 @@ function pchip(xs, ys, n=240){
 }
 
 function chart(d, T, isInt){
+  const P=pal();
   const j=RET.indexOf(T), w=300, h=180, m={l:50,r:10,t:14,b:38};
   const xs=DUR.map(v=>Math.log10(v));
   const lo=d.lower.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
@@ -388,42 +432,43 @@ function chart(d, T, isInt){
     }
   }
   const xminor=minor.map(v=>{const x=px(Math.log10(v));
-    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="#f4f8fc"/>`}).join('');
+    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="${P.minor}"/>`}).join('');
   const xg=DUR.filter(v=>labeled.has(v)).map(v=>{const x=px(Math.log10(v));
-    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="#eef4f9"/>`}).join('');
+    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${h-m.b}" stroke="${P.grid}"/>`}).join('');
   const xticks=DUR.map(v=>{const x=px(Math.log10(v));
-    return `<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="#5d6b7a"/>`
-      +(labeled.has(v)?`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="#5d6b7a">${v}</text>`:'')}).join('');
-  const yg=yticks.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="#eef4f9"/>
-    <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="#5d6b7a"/>
-    <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="#5d6b7a">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
+    return `<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="${P.text}"/>`
+      +(labeled.has(v)?`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="${P.text}">${v}</text>`:'')}).join('');
+  const yg=yticks.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="${P.grid}"/>
+    <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="${P.text}"/>
+    <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="${P.text}">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
   const ytitle=isInt?'Rainfall intensity (mm/h)':'Rainfall depth (mm)';
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Depth-duration curve">
     ${xminor}${xg}${yg}
-    <path d="${area}" fill="#1f5f8b" fill-opacity=".12" stroke="none"/>
-    <path d="${path(midPts)}" fill="none" stroke="#1f5f8b" stroke-width="1.8"/>
-    <path d="${path(loPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
-    <path d="${path(hiPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
-    <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
-    <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
-    <g font-size="8" fill="#5d6b7a" pointer-events="none">
+    <path d="${area}" fill="${P.line}" fill-opacity=".12" stroke="none"/>
+    <path d="${path(midPts)}" fill="none" stroke="${P.line}" stroke-width="1.8"/>
+    <path d="${path(loPts)}" fill="none" stroke="${P.line}" stroke-width=".7" stroke-dasharray="3 2"/>
+    <path d="${path(hiPts)}" fill="none" stroke="${P.line}" stroke-width=".7" stroke-dasharray="3 2"/>
+    <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="${P.text}"/>
+    <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="${P.text}"/>
+    <g font-size="8" fill="${P.text}" pointer-events="none">
       <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+9}" y2="${m.t+9}"
-        stroke="#1f5f8b" stroke-width="1.8"/>
+        stroke="${P.line}" stroke-width="1.8"/>
       <text x="${m.l+34}" y="${m.t+12}">estimate</text>
       <rect x="${m.l+8}" y="${m.t+19}" width="20" height="7"
-        fill="#1f5f8b" fill-opacity=".12"/>
+        fill="${P.line}" fill-opacity=".12"/>
       <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+19}" y2="${m.t+19}"
-        stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
+        stroke="${P.line}" stroke-width=".7" stroke-dasharray="3 2"/>
       <text x="${m.l+34}" y="${m.t+25}">95% band</text>
     </g>
     ${xticks}
     <text x="13" y="${(m.t+h-m.b)/2}" transform="rotate(-90 13 ${(m.t+h-m.b)/2})"
-      text-anchor="middle" font-size="9" fill="#5d6b7a">${ytitle}</text>
+      text-anchor="middle" font-size="9" fill="${P.text}">${ytitle}</text>
     <text x="${(m.l+w-m.r)/2}" y="${h-4}" text-anchor="middle"
-      font-size="9" fill="#5d6b7a">Duration (hours, log scale)</text></svg>`;
+      font-size="9" fill="${P.text}">Duration (hours, log scale)</text></svg>`;
 }
 
 function hyeto(p,total){
+  const P=pal();
   const f=p.fraction.map(v=>v*total), cum=p.cum_pct.map(v=>v/100*total);
   const n=f.length, w=300, h=180, m={l:50,r:10,t:12,b:38};
   const raw=Math.max(...f,...cum,1e-9), step=niceStep(raw/4);
@@ -433,30 +478,30 @@ function hyeto(p,total){
   const px=i=>m.l+(i+.5)*bw, py=v=>h-m.b-v/ymax*(h-m.t-m.b);
   const bars=f.map((v,i)=>`<rect x="${(m.l+i*bw+1).toFixed(1)}" y="${py(v).toFixed(1)}"
     width="${Math.max(bw-2,.8).toFixed(1)}" height="${Math.max(h-m.b-py(v),0).toFixed(1)}"
-    fill="#1f5f8b" fill-opacity=".32"/>`).join('');
+    fill="${P.line}" fill-opacity=".32"/>`).join('');
   const line=cum.map((v,i)=>`${i?'L':'M'}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join('');
-  const yg=yticks.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="#eef4f9"/>
-    <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="#5d6b7a"/>
-    <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="#5d6b7a">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
+  const yg=yticks.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="${P.grid}"/>
+    <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="${P.text}"/>
+    <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="${P.text}">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
   const tickStep=Math.max(1,Math.ceil(n/6));
   let xticks='';
   for(let i=0;i<n;i+=tickStep){const x=px(i);
-    xticks+=`<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="#5d6b7a"/>`
-      +`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="#5d6b7a">${i+1}</text>`;}
+    xticks+=`<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="${P.text}"/>`
+      +`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="${P.text}">${i+1}</text>`;}
   if((n-1)%tickStep){const x=px(n-1);
-    xticks+=`<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="#5d6b7a"/>`
-      +`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="#5d6b7a">${n}</text>`;}
+    xticks+=`<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="${P.text}"/>`
+      +`<text x="${x}" y="${h-m.b+14}" font-size="8" text-anchor="middle" fill="${P.text}">${n}</text>`;}
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Design storm hyetograph">
-    ${yg}${bars}<path d="${line}" fill="none" stroke="#1d2733" stroke-width="1.4"/>
-    <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
-    <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
+    ${yg}${bars}<path d="${line}" fill="none" stroke="${P.line2}" stroke-width="1.4"/>
+    <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="${P.text}"/>
+    <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="${P.text}"/>
     ${xticks}
     <text x="13" y="${(m.t+h-m.b)/2}" transform="rotate(-90 13 ${(m.t+h-m.b)/2})"
-      text-anchor="middle" font-size="9" fill="#5d6b7a">Hourly depth (mm)</text>
+      text-anchor="middle" font-size="9" fill="${P.text}">Hourly depth (mm)</text>
     <text x="${(m.l+w-m.r)/2}" y="${h-4}" text-anchor="middle"
-      font-size="9" fill="#5d6b7a">Time (hours)</text></svg>
-    <div class="note"><span style="color:#1f5f8b">▮</span> hourly depth ·
-    <span style="color:#1d2733">—</span> cumulative</div>`;
+      font-size="9" fill="${P.text}">Time (hours)</text></svg>
+    <div class="note"><span style="color:${P.line}">▮</span> hourly depth ·
+    <span style="color:${P.line2}">—</span> cumulative</div>`;
 }
 
 function render(d, T){
@@ -648,7 +693,7 @@ function ask(lon,lat,T){
   fetch(qs).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status); return r.json();}).then(d=>{
     if(d.error) throw new Error(d.error);
     if(marker) map.removeLayer(marker);
-    marker=L.circleMarker([d.lat,d.lon],{radius:7,color:'#fff',weight:2,fillColor:'#1d2733',fillOpacity:1}).addTo(map);
+    marker=L.circleMarker([d.lat,d.lon],{radius:7,color:'#fff',weight:2,fillColor:pal().line2,fillOpacity:1}).addTo(map);
     render(d,T);
   }).catch(e=>{
     result.innerHTML='<div class="note">Could not query: '+e.message+'</div>';
