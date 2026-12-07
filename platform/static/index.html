@@ -151,6 +151,15 @@
       District names</label>
   </div>
   <div class="panel">
+    <label>Export map</label>
+    <div class="actions">
+      <button id="mapPng">PNG</button>
+      <button id="mapPrint">Print / PDF</button>
+    </div>
+    <div class="note">Current view, with surface, gauges, boundaries and legend.
+      PNG uses the plain background.</div>
+  </div>
+  <div class="panel">
     <label for="lon">Coordinates</label>
     <div class="row">
       <div><input id="lon" value="79.87" step="0.01"></div>
@@ -262,7 +271,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&side.classList.contains('full')) toggleFull();
 });
 const districtLabelLayers=[];
+let districtGeo=null;
 fetch('/api/districts').then(r=>r.json()).then(g=>{
+  districtGeo=g;
   L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0},
     interactive:false}).addTo(map);
   L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false},
@@ -552,7 +563,7 @@ surf.onAdd=()=>{
 };
 surf.addTo(map);
 
-let surfLayer=null, surfSeq=0;
+let surfLayer=null, surfSeq=0, lastSurfaceMeta=null;
 function loadSurface(){
   const on=document.getElementById('surfon');
   if(!on) return;
@@ -568,6 +579,7 @@ function loadSurface(){
     :`/api/surface?duration=${durEl.value}&T=${tEl.value}${climateQuery()}`;
   fetch(url).then(r=>r.json()).then(m=>{
     if(seq!==surfSeq) return;
+    lastSurfaceMeta=m;
     if(!surfLayer){
       surfLayer=L.imageOverlay(m.png,m.bounds,{opacity:op,pane:'surfacePane',interactive:false}).addTo(map);
     }else{
@@ -592,6 +604,203 @@ document.getElementById('climate').addEventListener('change',()=>{
 loadSurface();
 setTimeout(()=>map.invalidateSize(),60);
 window.addEventListener('resize',()=>map.invalidateSize());
+
+function imageReady(img){
+  if(!img) return Promise.resolve(false);
+  if(img.complete && img.naturalWidth) return Promise.resolve(true);
+  return new Promise(res=>{
+    img.addEventListener('load',()=>res(true),{once:true});
+    img.addEventListener('error',()=>res(false),{once:true});
+  });
+}
+function drawDistrictRings(ctx, geom){
+  const polys=geom.type==='Polygon'?[geom.coordinates]
+    :geom.type==='MultiPolygon'?geom.coordinates:[];
+  polys.forEach(rings=>rings.forEach(ring=>{
+    ctx.beginPath();
+    ring.forEach(([lon,lat],i)=>{
+      const p=map.latLngToContainerPoint([lat,lon]);
+      i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);
+    });
+    ctx.stroke();
+  }));
+}
+function drawCanvasLegend(ctx,size,m){
+  const w=224, h=72, pad=10, x=size.x-w-pad, y=size.y-h-pad;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,.94)';
+  ctx.strokeStyle='#d3dfe9'; ctx.lineWidth=1;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(x,y,w,h,6); else ctx.rect(x,y,w,h);
+  ctx.fill(); ctx.stroke();
+  const label=m.kind==='annual'?'Mean annual rainfall (mm/year)'
+    :`${m.return_period}-yr ${m.duration_h>=48?(m.duration_h/24)+' d':m.duration_h+' h'} depth (mm)`
+      +(m.scenario?` · ${CLIM_LABEL[m.scenario]||m.scenario} ${m.epoch}`:'');
+  ctx.fillStyle='#16222e';
+  ctx.font='600 10px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText(label,x+8,y+15);
+  const grad=ctx.createLinearGradient(x+8,y+23,x+w-8,y+23);
+  m.colors.forEach((c,i)=>grad.addColorStop(i/(m.colors.length-1),c));
+  ctx.fillStyle=grad; ctx.fillRect(x+8,y+23,w-16,9);
+  ctx.fillStyle='#5d6b7a';
+  ctx.font='8px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.textBaseline='top';
+  ctx.textAlign='left'; ctx.fillText(String(Math.round(m.vmin)),x+8,y+36);
+  ctx.textAlign='center'; ctx.fillText(String(Math.round((m.vmin+m.vmax)/2)),x+w/2,y+36);
+  ctx.textAlign='right'; ctx.fillText(String(Math.round(m.vmax)),x+w-8,y+36);
+  ctx.restore();
+}
+async function buildMapCanvas(){
+  const size=map.getSize(), S=2;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(size.x*S); canvas.height=Math.round(size.y*S);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(S,S);
+  ctx.fillStyle='#e7eff6'; ctx.fillRect(0,0,size.x,size.y);
+
+  const surfaceVisible=surfLayer && map.hasLayer(surfLayer);
+  if(surfaceVisible){
+    const img=surfLayer.getElement();
+    if(await imageReady(img)){
+      const b=surfLayer.getBounds();
+      const nw=map.latLngToContainerPoint(b.getNorthWest());
+      const se=map.latLngToContainerPoint(b.getSouthEast());
+      ctx.save();
+      ctx.globalAlpha=surfLayer.options.opacity==null?1:surfLayer.options.opacity;
+      ctx.drawImage(img,nw.x,nw.y,se.x-nw.x,se.y-nw.y);
+      ctx.restore();
+    }
+  }
+
+  const geo=districtGeo || await fetch('/api/districts').then(r=>r.json()).catch(()=>null);
+  if(geo){
+    ctx.strokeStyle='#8aa2b4'; ctx.lineWidth=.8; ctx.lineJoin='round';
+    geo.features.forEach(f=>{if(f.geometry) drawDistrictRings(ctx,f.geometry);});
+    if(document.getElementById('distLabels')?.checked){
+      ctx.font='600 8px system-ui,-apple-system,Segoe UI,sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      geo.features.forEach(f=>{
+        const p=f.properties||{};
+        if(p.center_lat==null||p.center_lon==null||!p.adm2_name) return;
+        const q=map.latLngToContainerPoint([p.center_lat,p.center_lon]);
+        const t=p.adm2_name.toUpperCase();
+        ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.9)';
+        ctx.strokeText(t,q.x,q.y);
+        ctx.fillStyle='#33475a'; ctx.fillText(t,q.x,q.y);
+      });
+    }
+  }
+
+  if(stationList.length){
+    ctx.fillStyle='rgba(47,67,86,.7)';
+    ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=.5;
+    stationList.forEach(f=>{
+      const id=f.properties.id;
+      if(stationLayers[id] && !map.hasLayer(stationLayers[id])) return;
+      const [lon,lat]=f.geometry.coordinates;
+      const p=map.latLngToContainerPoint([lat,lon]);
+      ctx.beginPath(); ctx.arc(p.x,p.y,2.2,0,Math.PI*2);
+      ctx.fill(); ctx.stroke();
+    });
+  }
+
+  if(marker){
+    const p=map.latLngToContainerPoint(marker.getLatLng());
+    ctx.beginPath(); ctx.arc(p.x,p.y,6.5,0,Math.PI*2);
+    ctx.fillStyle='#1d2733'; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle='#fff'; ctx.stroke();
+  }
+
+  if(surfaceVisible && lastSurfaceMeta)
+    drawCanvasLegend(ctx,size,lastSurfaceMeta);
+
+  ctx.font='9px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#5a6d7d';
+  ctx.fillText('Sri Lanka design rainfall · '+new Date().toISOString().slice(0,10),10,size.y-18);
+  ctx.font='8px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.fillText('1 km surface · plain map background',10,size.y-7);
+  return canvas;
+}
+function mapFileName(){
+  const c=map.getCenter();
+  return `sri_lanka_map_${Math.abs(c.lat).toFixed(3)}${c.lat>=0?'N':'S'}`
+    +`_${Math.abs(c.lng).toFixed(3)}${c.lng>=0?'E':'W'}.png`;
+}
+async function exportMapPNG(){
+  const btn=document.getElementById('mapPng'), old=btn.textContent;
+  btn.disabled=true; btn.textContent='Exporting…';
+  try{
+    const canvas=await buildMapCanvas();
+    const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+    if(!blob) throw new Error('no image data');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=mapFileName();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){
+    alert('Could not export the map: '+e.message);
+  }finally{
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+function printTableHTML(){
+  if(!lastResult) return '<p class="muted">No point query selected.</p>';
+  const d=lastResult.d, T=lastResult.T, j=RET.indexOf(T), isInt=unit==='intensity';
+  const rows=DUR.map((dur,i)=>{
+    const v=isInt?d.intensity[i][j]:d.depth[i][j];
+    const lo=isInt?d.lower_intensity[i][j]:d.lower[i][j];
+    const up=isInt?d.upper_intensity[i][j]:d.upper[i][j];
+    return `<tr><td>${dur}</td><td>${v}</td><td>${lo}–${up}</td></tr>`;
+  }).join('');
+  const clim=d.climate
+    ? `<p>${esc(CLIM_LABEL[d.climate.scenario]||d.climate.scenario)} · ${esc(d.climate.epoch)}</p>`:'';
+  return `<h2>Design rainfall at ${d.lat.toFixed(3)}, ${d.lon.toFixed(3)}</h2>
+    <p>Elevation ${d.elev_m} m · ${d.area_km2?`catchment ${d.area_km2} km²`:'point value'}
+    · return period ${T} yr</p>${clim}
+    <table><thead><tr><th>Duration (h)</th>
+    <th>${isInt?'Intensity (mm/h)':'Depth (mm)'}</th><th>95% band</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <p class="muted">Design rainfall platform v1.1.0. Sub-daily depths are disaggregated
+    from the calibrated MSWEP shape library; 1–12 h are not observed.</p>`;
+}
+async function printMap(){
+  const win=window.open('','_blank');
+  if(!win){alert('Allow pop-ups to print the map.');return;}
+  win.document.write('<p style="font:14px system-ui;padding:20px">Preparing map…</p>');
+  try{
+    const canvas=await buildMapCanvas();
+    const img=canvas.toDataURL('image/png');
+    const html=`<!doctype html><html><head><meta charset="utf-8">
+      <title>Sri Lanka design rainfall</title>
+      <style>
+        @page{size:A4 portrait;margin:14mm}
+        body{font:11px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#16222e;margin:0}
+        h1{font-size:18px;margin:0 0 3px}
+        h2{font-size:13px;margin:16px 0 4px}
+        img{width:100%;height:auto;border:1px solid #d3dfe9;border-radius:4px}
+        table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10px}
+        th,td{padding:3px 4px;border-bottom:1px solid #d3dfe9;text-align:right}
+        th:first-child,td:first-child{text-align:left}
+        p{margin:4px 0}
+        .muted{color:#5a6d7d;font-size:9px}
+      </style></head><body>
+      <h1>Sri Lanka design rainfall</h1>
+      <div class="muted">Depth–duration–frequency, 1 km surface · exported
+        ${new Date().toISOString().slice(0,10)}</div>
+      <img src="${img}" alt="Design rainfall map">
+      <div class="muted">Map uses the plain background; OpenStreetMap tiles are not included.</div>
+      ${printTableHTML()}
+      </body></html>`;
+    win.document.open(); win.document.write(html); win.document.close();
+    setTimeout(()=>{win.focus();win.print();},400);
+  }catch(e){
+    win.document.body.innerHTML='<p>Could not prepare the map: '+esc(e.message)+'</p>';
+  }
+}
+document.getElementById('mapPng').onclick=exportMapPNG;
+document.getElementById('mapPrint').onclick=printMap;
 
 function niceStep(v){
   const p=Math.pow(10,Math.floor(Math.log10(v)));

@@ -45,9 +45,11 @@ rainfall, source and station 100-year 24-hour depth. A climate
 selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
 result and the map surface, and reports the ensemble 5th–95th percentile by duration.
 Results can be switched between depth and intensity, report the
-nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
-seasonal design storm at any duration from 1 to 120 h; entering a custom duration adds an
-interpolated result row and chart marker. The result panel can also be
+nearest gauge, and be downloaded as CSV or JSON. The current map view can be exported as
+a PNG (surface, gauges, boundaries and legend) or printed to PDF with the selected point
+table; PNG export uses the plain background. Results are shared by permalink and extended
+into a seasonal design storm at any duration from 1 to 120 h; entering a custom duration
+adds an interpolated result row and chart marker. The result panel can also be
 expanded to a full-page view. The depth–duration chart shows the full 2–250-year family,
 with the selected period highlighted and its 95% band shaded. At a gauge — or within
 2 km of one — the table and chart also show the gauge's at-site depths alongside the
