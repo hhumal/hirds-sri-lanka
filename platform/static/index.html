@@ -12,6 +12,9 @@
   #side{width:330px;min-width:330px;background:#fff;border-right:1px solid var(--line);
         display:flex;flex-direction:column;overflow-y:auto;position:relative;z-index:800}
   #map{flex:1;min-width:240px;background:#e7eff6}
+  #map .leaflet-interactive{-webkit-tap-highlight-color:transparent}
+  #map path:focus,#map svg:focus,#map .leaflet-interactive:focus,
+  #map .leaflet-marker-icon:focus{outline:none!important}
   header{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;
          justify-content:space-between;align-items:flex-start;gap:8px}
   h1{font-size:16px;margin:0 0 2px}
@@ -232,7 +235,7 @@ function climateQuery(){
 function climateText(d){
   return d.climate?`${CLIM_LABEL[d.climate.scenario]||d.climate.scenario} · ${d.climate.epoch}`:'';
 }
-const map=L.map('map',{zoomControl:true}).setView([7.6,80.7],7.4);
+const map=L.map('map',{zoomControl:true,boxZoom:false}).setView([7.6,80.7],7.4);
 const narrowMap=window.matchMedia('(max-width: 820px)');
 const placeZoom=()=>map.zoomControl.setPosition(narrowMap.matches?'bottomright':'topright');
 const syncMapLayout=()=>{placeZoom();setTimeout(()=>map.invalidateSize(),50);};
@@ -261,9 +264,9 @@ document.addEventListener('keydown',e=>{
 const districtLabelLayers=[];
 fetch('/api/districts').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0},
-    onEachFeature:(f,l)=>{if(f.properties.adm2_name)
-      l.bindTooltip(f.properties.adm2_name,{sticky:true});}}).addTo(map);
-  L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false}}).addTo(map);
+    interactive:false}).addTo(map);
+  L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false},
+    interactive:false}).addTo(map);
   g.features.forEach(f=>{
     const p=f.properties;
     if(p.center_lat!=null&&p.center_lon!=null&&p.adm2_name){
