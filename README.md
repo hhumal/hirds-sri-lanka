@@ -80,6 +80,15 @@ metadata change. Netlify Functions provide `/api/query`, `/api/surface`, `/api/a
 `/api/patterns`; the other endpoints are static rewrites. `dist/` and `node_modules/` are
 ignored. Rebuild and redeploy after the analysis data changes.
 
+Smoke-test the deployed site or a local Netlify/Python server:
+
+    python -I scripts/smoke_api.py
+    python -I scripts/smoke_api.py --base http://127.0.0.1:8888
+    python -I scripts/smoke_api.py --base http://127.0.0.1:8765
+
+The script checks status codes, response shapes, golden depth/band values, image content
+and outside-boundary rejection, and exits nonzero on failure.
+
 ## Data
 
 - `data/03_processed/` — `stations.csv` (316 gauges), `observations_daily.parquet` (3.3 M rows)

@@ -5,7 +5,8 @@
   "scripts": {
     "build:web": "python -I scripts/build_web.py",
     "dev": "netlify dev",
-    "deploy": "netlify deploy --prod --dir=dist"
+    "deploy": "netlify deploy --prod --dir=dist",
+    "test:api": "python -I scripts/smoke_api.py"
   },
   "dependencies": {
     "proj4": "^2.23.0"
