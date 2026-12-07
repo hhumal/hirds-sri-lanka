@@ -16,6 +16,7 @@ either. The Data section below says where those live locally.
 |---|---|---|
 | Station tables | `data/07_products/idf_tables.xlsx`, `idf_long.csv`, `idf_wide.csv` | Depth and intensity, 10 durations × 8 return periods, 241 stations |
 | National surface | `data/04_derived/grid_1km_idf.parquet` | 65,842 land cells × 80 depth fields |
+| Annual rainfall | `data/04_derived/map_annual_rainfall.tif` | 1 km mean annual rainfall surface |
 | NetCDF | `data/04_derived/national_ddf_1km.nc` | Same surface, CF-style |
 | Uncertainty | `national_ddf_1km_uncertainty.nc`, `idf_uncertainty.csv` | 95% band from a full-chain bootstrap |
 | Northern provisional | `northern_provisional.parquet` | Lower band for the five northern districts |
@@ -30,10 +31,12 @@ either. The Data section below says where those live locally.
 
     python -I platform/server.py 8765      ->  http://localhost:8765
 
-Map of the 241 gauges over OpenStreetMap (or a plain background) and the selected 1 km
-depth surface, with a control for duration and return period. The map view (centre and
+Map of the 241 gauges over a plain background or OpenStreetMap and the selected 1 km
+surface, with controls for duration, return period and opacity (default 6 h, 25 year,
+100%). The surface can also show mean annual rainfall. The map view (centre and
 zoom) is part of the permalink; a place-name search jumps to a town or address, gauges can
-be filtered by record suitability, and district names can be shown or hidden. Jump to a
+be filtered by record suitability, and district names can be shown or hidden. Points
+outside the Sri Lanka boundary are rejected. Jump to a
 gauge from the station list or click anywhere to get the
 design depths at that point, with the 95% band and the depth-duration curve; entering a
 catchment area applies the areal reduction factor and shows it by duration. Clicking a
@@ -53,8 +56,8 @@ the selected duration and return period, marking the entered area. An expandable
 & caveats panel documents the data,
 method, at-site-versus-grid interpretation, limitations, version and citation. The JSON
 endpoints are
-`/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface`, `/api/arf`,
-`/api/stations`, `/api/districts` and `/api/climate`.
+`/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface`, `/api/annual`, `/api/arf`,
+`/api/stations`, `/api/districts`, `/api/boundary` and `/api/climate`.
 
 ## Data
 
@@ -82,7 +85,7 @@ previous one; the order below is the order that works.
 | 6. Weights | `gauge_weights.py` | `gauge_weights.csv` |
 | 7. Frequency | `bootstrap_lmoments.py`, `idf_at_site.py`, `fit_ddf_model.py`, `regional_analysis.py` | `idf_at_site.parquet`, `idf_regional_ddf.parquet` |
 | 8. Uncertainty | `idf_uncertainty_regional.py` | `idf_uncertainty.csv` |
-| 9. Surface | `map_idf.py`, `export_maps.py`, `export_uncertainty_grid.py` | `grid_1km_idf.parquet`, NetCDFs |
+| 9. Surface | `map_idf.py`, `export_maps.py`, `map_annual_rainfall.py`, `export_uncertainty_grid.py` | `grid_1km_idf.parquet`, NetCDFs, annual rainfall map |
 | 10. Benchmarks | `benchmark_idf.py`, `benchmark_iesl_full.py`, `benchmark_iresh2024.py` | `benchmark_*.csv` |
 | 11. Areal reduction | `arf.py`, `arf_mswep.py`, `arf_compare.py`, `arf_small_area.py` | `arf_final.csv` |
 | 12. Temporal patterns | `temporal_patterns.py`, `temporal_patterns_multiday.py` | pattern tables |
@@ -144,6 +147,9 @@ observed — see the caveats.
     needs internet access. It is subject to the Nominatim usage policy; a production
     deployment should use its own geocoder or a proxy rather than relying on the public
     endpoint.
+14. **Mean annual rainfall** is a thin-plate-spline surface of gauge annual totals on the
+    same 1 km grid. It shares the gauge-density limits above and is not a frequency
+    product.
 
 ## Licence and attribution
 

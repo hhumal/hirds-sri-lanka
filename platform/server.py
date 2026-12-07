@@ -14,6 +14,8 @@ import xarray as xr
 import geopandas as gpd
 from scipy.spatial import cKDTree
 from pyproj import Transformer
+from shapely.geometry import Point, shape
+from shapely.ops import unary_union
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRID = os.path.join(ROOT, "data", "04_derived", "grid_1km_idf.parquet")
@@ -22,6 +24,8 @@ ARF = os.path.join(ROOT, "data", "04_derived", "arf_final.csv")
 PATTERNS = os.path.join(ROOT, "data", "04_derived", "temporal_patterns.csv")
 PATTERNS_MD = os.path.join(ROOT, "data", "04_derived", "temporal_patterns_multiday.csv")
 CLIMATE = os.path.join(ROOT, "data", "04_derived", "climate_factors.csv")
+ANNUAL = os.path.join(ROOT, "data", "04_derived", "map_annual_rainfall.tif")
+BOUNDARY = os.path.join(ROOT, "data", "05_reference", "boundaries", "lka_admin0.geojson")
 CLIMATE_DURS = [24, 48, 72, 96, 120]
 DIST = os.path.join(ROOT, "GIS_Data", "admin_boundaries", "lka_admin2.shp")
 STATIONS = os.path.join(ROOT, "data", "07_products", "stations_idf.geojson")
@@ -33,6 +37,7 @@ RET = [2, 5, 10, 20, 25, 50, 100, 250]
 RES = 1000.0
 SURFACE_RES = 0.004
 SURFACE_COLORS = ["#f5f9ff", "#dbeafa", "#a8c8e8", "#6f9fc9", "#3b6f9e", "#1f4a73"]
+ANNUAL_COLORS = ["#f7fcf0", "#ccebc5", "#7fcdbb", "#41b6c4", "#1d91c0", "#225ea8", "#081d58"]
 
 _tr = Transformer.from_crs(4326, 5235, always_xy=True)
 _s = {}
@@ -46,7 +51,15 @@ def state():
         _s["ymax"] = g.y.max() + RES / 2
         _s["unc"] = xr.open_dataset(UNC)
         _s["arf"] = pd.read_csv(ARF)
+        _s["boundary"] = unary_union(
+            [shape(f["geometry"]) for f in boundary_json()["features"]])
     return _s
+
+def boundary_json():
+    if "bnd_json" not in _s:
+        with open(BOUNDARY, encoding="utf-8") as fh:
+            _s["bnd_json"] = json.load(fh)
+    return _s["bnd_json"]
 
 def stations_json():
     if "stations_json" not in _s:
@@ -208,6 +221,8 @@ def arf_curve(duration, T):
 
 def query(lon, lat, area=None, scenario=None, epoch=None):
     s = state()
+    if not s["boundary"].covers(Point(lon, lat)):
+        raise ValueError("point is outside Sri Lanka")
     g = s["grid"]
     x, y = _tr.transform(lon, lat)
     _, i = s["tree"].query([x, y])
@@ -330,6 +345,49 @@ def districts():
         _s["dist"] = json.loads(d.to_json())
     return _s["dist"]
 
+def annual_surface():
+    """PNG overlay of mean annual rainfall, reprojected to lon/lat and cached."""
+    state()
+    if "annual" in _s:
+        return _s["annual"]
+    import io
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject, Resampling, transform_bounds
+    from matplotlib.colors import LinearSegmentedColormap
+    from PIL import Image
+
+    with rasterio.open(ANNUAL) as ds:
+        src = ds.read(1).astype("float32")
+        src_tr = ds.transform
+        src_crs = ds.crs
+        west, south, east, north = transform_bounds(
+            src_crs, "EPSG:4326", *ds.bounds)
+    w = int(np.ceil((east - west) / SURFACE_RES))
+    h = int(np.ceil((north - south) / SURFACE_RES))
+    dst = np.full((h, w), np.nan, "float32")
+    reproject(src, dst, src_transform=src_tr, src_crs=src_crs,
+              dst_transform=from_origin(west, north, SURFACE_RES, SURFACE_RES),
+              dst_crs="EPSG:4326", resampling=Resampling.bilinear,
+              src_nodata=np.nan, dst_nodata=np.nan)
+    vmin, vmax = float(np.nanmin(dst)), float(np.nanmax(dst))
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    cmap = LinearSegmentedColormap.from_list("sl_annual", ANNUAL_COLORS)
+    t = np.clip((dst - vmin) / (vmax - vmin), 0, 1)
+    rgba = cmap(t, bytes=True)
+    rgba[..., 3] = np.where(np.isfinite(dst), 235, 0).astype("uint8")
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True)
+    colors = ["#%02x%02x%02x" % tuple(int(round(255 * c)) for c in cmap(q)[:3])
+              for q in (0.0, .17, .33, .5, .67, .83, 1.0)]
+    meta = {"kind": "annual", "png": "/api/annual.png",
+            "bounds": [[south, west], [north, east]],
+            "vmin": round(vmin), "vmax": round(vmax),
+            "colors": colors, "units": "mm/year"}
+    _s["annual"] = (buf.getvalue(), meta)
+    return _s["annual"]
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         data = body.encode("utf-8") if isinstance(body, str) else body
@@ -374,6 +432,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(climate_meta()))
             elif p.path == "/api/arf":
                 self._send(200, json.dumps(arf_curve(int(q["duration"][0]), int(q["T"][0]))))
+            elif p.path == "/api/boundary":
+                self._send(200, json.dumps(boundary_json()))
+            elif p.path == "/api/annual":
+                self._send(200, json.dumps(annual_surface()[1]))
+            elif p.path == "/api/annual.png":
+                self._send(200, annual_surface()[0], "image/png")
             elif p.path == "/api/surface":
                 scenario = (q.get("scenario", [""])[0] or None)
                 epoch = (q.get("epoch", [""])[0] or None)
@@ -394,6 +458,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, json.dumps({"error": "not found"}))
         except KeyError as e:
             self._send(400, json.dumps({"error": f"missing parameter {e}"}))
+        except ValueError as e:
+            self._send(400, json.dumps({"error": str(e)}))
         except Exception as e:                                   # keep the server up
             self._send(500, json.dumps({"error": str(e)}))
 
