@@ -9,7 +9,8 @@
   *{box-sizing:border-box}
   body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
   #app{display:flex;height:100vh}
-  #side{width:330px;min-width:330px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
+  #side{width:330px;min-width:330px;background:#fff;border-right:1px solid var(--line);
+        display:flex;flex-direction:column;overflow-y:auto;position:relative;z-index:800}
   #map{flex:1;min-width:240px;background:#e7eff6}
   header{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;
          justify-content:space-between;align-items:flex-start;gap:8px}
@@ -47,9 +48,23 @@
   .actions button{margin-top:0;background:#e6eff7;color:var(--ink);font-weight:500;
                   font-size:11.5px;padding:7px 4px}
   .actions button:hover{filter:none;background:#d8e6f2}
+  #cdur{margin-top:6px}
+  .custom-result{margin-top:8px;padding:7px 9px;border-left:3px solid var(--accent);
+                 background:#e6eff7;border-radius:4px;font-size:11px;line-height:1.45}
+  .custom-row td{background:#e6eff7;font-weight:600}
   .stmeta{color:var(--muted);font-size:11px;margin-top:6px;min-height:14px}
   .nearest{font-size:11px;color:var(--muted);margin-top:6px}
   .nearest a{color:var(--accent);text-decoration:none}
+  .place-result{display:block;width:100%;margin:0;padding:5px 0;border:0;
+                border-bottom:1px solid var(--line);background:none;color:var(--ink);
+                text-align:left;font-size:11px;font-weight:400;cursor:pointer}
+  .place-result:hover{color:var(--accent)}
+  .checkline{display:flex;align-items:center;gap:6px;font-size:11px;text-transform:none;
+             letter-spacing:0;margin-top:8px;color:var(--muted)}
+  .checkline input{width:auto;margin:0}
+  .district-name{background:transparent;border:0;font-size:9px;color:#33475a;
+                 text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;
+                 text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
   .gauge-pop{font-size:11px;line-height:1.45}
   .gauge-pop b{font-size:12px}
   .gauge-pop .muted{color:var(--muted)}
@@ -61,14 +76,26 @@
              border:0;background:#fff}
   #side.full header{position:sticky;top:0;z-index:2;background:#fff;width:100%;
                     max-width:1200px;margin:0 auto}
-  #side.full .panel:not(#result){display:none}
+  #side.full .panel:not(#result):not(#about){display:none}
   #side.full #result{width:100%;max-width:1200px;margin:0 auto;border-bottom:0}
+  #side.full #about{width:100%;max-width:1200px;margin:0 auto}
   #side.full #result select{max-width:420px}
   #side.full .storm .row,#side.full .storm>select{max-width:420px}
   #side.full .panel,#side.full header{padding-left:max(18px,4vw);padding-right:max(18px,4vw)}
   .storm{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
   .climate-panel{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
   .climate-panel table{font-size:11px}
+  .arf-panel{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+  .arf-panel select{margin-top:6px}
+  #about summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--accent);
+                 text-transform:uppercase;letter-spacing:.04em}
+  #about summary:hover{text-decoration:underline}
+  .about-body{font-size:11px;line-height:1.5;color:var(--ink);margin-top:10px}
+  .about-body h4{font-size:11px;margin:12px 0 4px;color:var(--ink)}
+  .about-body p{margin:0 0 8px}
+  .about-body ul{margin:4px 0 8px 16px;padding:0}
+  .about-body li{margin:0 0 4px}
+  .about-body a{color:var(--accent)}
   .storm .row select{margin-top:0}
   #stormchart{margin-top:6px}
 @media (max-width: 820px){
@@ -76,8 +103,8 @@
     .leaflet-control-layers{display:none}
     .leaflet-top.leaflet-right{display:none}
     #app{display:block;position:relative}
-    #map{position:absolute;inset:0}
-    #side{position:absolute;z-index:600;left:10px;top:10px;width:min(320px,calc(100% - 20px));
+    #map{position:absolute!important;inset:0}
+    #side{position:absolute;z-index:800;left:10px;top:10px;width:min(320px,calc(100% - 20px));
           max-height:calc(100vh - 44px);border:1px solid var(--line);border-radius:10px;
           box-shadow:0 4px 18px rgba(20,30,45,.18);min-width:0}
   }
@@ -108,6 +135,20 @@
     <div class="note">Applied to 24 h–5 d only; 1–12 h unchanged.</div>
   </div>
   <div class="panel">
+    <label for="place">Search a place</label>
+    <input id="place" placeholder="Town or address (press Enter)">
+    <div id="placeResults"></div>
+    <label for="gaugeFilter" style="margin-top:10px">Map gauges</label>
+    <select id="gaugeFilter">
+      <option value="all">All 241 gauges</option>
+      <option value="suitable">Suitable (≥18 yr)</option>
+      <option value="marginal">Marginal (10–17 yr)</option>
+      <option value="insufficient">Insufficient (&lt;10 yr)</option>
+    </select>
+    <label class="checkline"><input type="checkbox" id="distLabels" checked>
+      District names</label>
+  </div>
+  <div class="panel">
     <label for="lon">Coordinates</label>
     <div class="row">
       <div><input id="lon" value="79.87" step="0.01"></div>
@@ -119,6 +160,63 @@
     <div class="note">Click the map to pick a location.</div>
   </div>
   <div class="panel" id="result" aria-live="polite"><div class="note">No query yet.</div></div>
+  <div class="panel" id="about">
+    <details>
+      <summary>Methods &amp; caveats</summary>
+      <div class="about-body">
+        <h4>Data</h4>
+        <p>316 daily gauges and 3.33 million station-days, reconciled from MET, Irrigation
+        Department and IWMI sources. Station tables cover 241 gauges. The daily record
+        generally ends in 2024; 172 gauges stop earlier. Hourly calibration uses 37
+        telemetry gauges from February to November 2026 and MSWEP V3.16 for 1979–2024.
+        Climate factors use seven CMIP6 models from NEX-GDDP-CMIP6 v2.0.</p>
+
+        <h4>Method</h4>
+        <p>Sub-daily depths are disaggregated from the calibrated MSWEP shape library,
+        not observed. Annual maxima are fitted with L-moments and regions selected by
+        similarity in (L-CV, L-skew). Station and regional curves are blended by record
+        length and a gauge quality score, then interpolated to a 1 km surface with
+        isotonic pooling. The 95% band comes from 400 bootstrap replicates of the full
+        chain. ARF, seasonal temporal patterns and CMIP6 climate factors are derived from
+        the same network.</p>
+
+        <h4>Reading the result</h4>
+        <p>The point value is <b>grid-interpolated</b>. When the point is within 2 km of a
+        gauge, the table and chart also show that gauge's <b>at-site</b> values. The grid
+        may be areal when a catchment area is entered; the at-site gauge is always a
+        point record and is not ARF-adjusted.</p>
+
+        <h4>Caveats</h4>
+        <ul>
+          <li>1–12 h depths are disaggregated, not observed: roughly ±20% at 1 h,
+          falling to zero at 24 h.</li>
+          <li>The northeast monsoon (Dec–Feb) has only about nine days of hourly
+          calibration; its sub-daily shape is a pooled fallback.</li>
+          <li>Climate factors cover 24 h–5 d only; 1–12 h are unchanged. They use
+          20-year windows, a 0.25° grid and national factors applied uniformly, and are
+          not validated against Sri Lankan observed trends.</li>
+          <li>The 250-year return period and its climate factor are extrapolation beyond
+          the records.</li>
+          <li>The 95% band covers sampling, index and regional-parameter error; it
+          excludes DDF-model and region-selection error.</li>
+          <li>ARF sub-daily values are satellite-derived and unreliable below 200 km².</li>
+          <li>Kilinochchi has one 8-year gauge. Instrument metadata is missing for almost
+          the entire network, and only 42.5% of neighbourhoods are acceptably
+          homogeneous.</li>
+        </ul>
+
+        <h4>Version and citation</h4>
+        <p>Platform and code archive v1.1.0, 2026-12-04. Code:
+        <a href="https://doi.org/10.5281/zenodo.24680162" target="_blank"
+        rel="noopener">doi.org/10.5281/zenodo.24680162</a>. Cite the accompanying
+        manuscript and this DOI. Gauge data remain the property of the Department of
+        Meteorology, the Irrigation Department and the National Building Research
+        Institute; MSWEP is CC BY-NC 4.0; map tiles ©
+        <a href="https://www.openstreetmap.org/copyright" target="_blank"
+        rel="noopener">OpenStreetMap</a> contributors.</p>
+      </div>
+    </details>
+  </div>
 </div>
 <div id="map"></div>
 </div>
@@ -135,6 +233,11 @@ function climateText(d){
   return d.climate?`${CLIM_LABEL[d.climate.scenario]||d.climate.scenario} · ${d.climate.epoch}`:'';
 }
 const map=L.map('map',{zoomControl:true}).setView([7.6,80.7],7.4);
+const narrowMap=window.matchMedia('(max-width: 820px)');
+const placeZoom=()=>map.zoomControl.setPosition(narrowMap.matches?'bottomright':'topright');
+const syncMapLayout=()=>{placeZoom();setTimeout(()=>map.invalidateSize(),50);};
+placeZoom();
+narrowMap.addEventListener('change',syncMapLayout);
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   maxZoom:19,
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -155,10 +258,32 @@ document.getElementById('expand').onclick=toggleFull;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&side.classList.contains('full')) toggleFull();
 });
+const districtLabelLayers=[];
 fetch('/api/districts').then(r=>r.json()).then(g=>{
-  L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0}}).addTo(map);
+  L.geoJSON(g,{style:{color:'#6b8296',weight:1,fillColor:'#ffffff',fillOpacity:0},
+    onEachFeature:(f,l)=>{if(f.properties.adm2_name)
+      l.bindTooltip(f.properties.adm2_name,{sticky:true});}}).addTo(map);
   L.geoJSON(g,{style:{color:'#b9ccd9',weight:.3,fill:false}}).addTo(map);
+  g.features.forEach(f=>{
+    const p=f.properties;
+    if(p.center_lat!=null&&p.center_lon!=null&&p.adm2_name){
+      districtLabelLayers.push(L.marker([p.center_lat,p.center_lon],{
+        pane:'districtPane',interactive:false,
+        icon:L.divIcon({className:'district-name',html:esc(p.adm2_name),iconSize:null})
+      }));
+    }
+  });
+  applyDistrictLabels();
 });
+
+function applyDistrictLabels(){
+  const on=document.getElementById('distLabels')?.checked;
+  districtLabelLayers.forEach(m=>{
+    if(on && !map.hasLayer(m)) m.addTo(map);
+    if(!on && map.hasLayer(m)) map.removeLayer(m);
+  });
+}
+document.getElementById('distLabels').onchange=applyDistrictLabels;
 const stations={}, stationList=[], stationLayers={};
 fetch('/api/stations').then(r=>r.json()).then(g=>{
   L.geoJSON(g,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:2.6,weight:0,fillColor:'#2f4356',
@@ -176,6 +301,8 @@ fetch('/api/stations').then(r=>r.json()).then(g=>{
     o.value=f.properties.id; o.textContent=f.properties.name; sel.appendChild(o);
   });
   sel.onchange=()=>{if(stations[sel.value]) pickStation(stations[sel.value]);};
+  gaugeFilterLabels();
+  applyGaugeFilter();
   if(lastResult) render(lastResult.d,lastResult.T);
 }).catch(()=>{});
 
@@ -221,8 +348,81 @@ function pickStation(f){
   document.getElementById('lat').value=y.toFixed(3);
   map.setView([y,x], Math.max(map.getZoom(),9));
   ask(x,y);
-  if(stationLayers[p.id]) stationLayers[p.id].openPopup();
+  if(stationLayers[p.id]){
+    if(!map.hasLayer(stationLayers[p.id])) stationLayers[p.id].addTo(map);
+    stationLayers[p.id].openPopup();
+  }
 }
+
+function applyGaugeFilter(){
+  const f=document.getElementById('gaugeFilter')?.value||'all';
+  Object.entries(stationLayers).forEach(([id,l])=>{
+    const p=stations[id]?.properties||{};
+    const s=String(p.suitability||'').toLowerCase();
+    const show=f==='all'||s.includes(f);
+    if(show && !map.hasLayer(l)) l.addTo(map);
+    if(!show && map.hasLayer(l)) map.removeLayer(l);
+  });
+}
+document.getElementById('gaugeFilter').onchange=applyGaugeFilter;
+
+function gaugeFilterLabels(){
+  const counts={suitable:0,marginal:0,insufficient:0};
+  Object.values(stations).forEach(f=>{
+    const s=String(f.properties.suitability||'').toLowerCase();
+    if(s.includes('suitable')) counts.suitable++;
+    else if(s.includes('marginal')) counts.marginal++;
+    else if(s.includes('insufficient')) counts.insufficient++;
+  });
+  const labels={all:'All gauges',suitable:'Suitable (≥18 yr)',
+                marginal:'Marginal (10–17 yr)',insufficient:'Insufficient (<10 yr)'};
+  [...document.getElementById('gaugeFilter').options].forEach(o=>{
+    const n=o.value==='all'?Object.keys(stations).length:(counts[o.value]||0);
+    o.textContent=`${labels[o.value]} (${n})`;
+    o.disabled=n===0 && o.value!=='all';
+  });
+}
+
+let placeSeq=0;
+async function searchPlace(){
+  const input=document.getElementById('place');
+  const box=document.getElementById('placeResults');
+  const q=input.value.trim();
+  if(q.length<2){placeSeq++;box.innerHTML='';return;}
+  const seq=++placeSeq;
+  box.innerHTML='<div class="note">Searching…</div>';
+  try{
+    const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5'
+      +'&countrycodes=lk&accept-language=en&q='+encodeURIComponent(q);
+    const r=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const hits=await r.json();
+    if(seq!==placeSeq) return;
+    if(!hits.length){
+      box.innerHTML='<div class="note">No place found in Sri Lanka.</div>';return;
+    }
+    box.innerHTML=hits.map((h,i)=>
+      `<button class="place-result" data-i="${i}">${esc(h.display_name)}</button>`).join('');
+    box.querySelectorAll('.place-result').forEach(b=>b.onclick=()=>{
+      const h=hits[+b.dataset.i];
+      if(!h) return;
+      const lon=parseFloat(h.lon), lat=parseFloat(h.lat);
+      if(!isFinite(lon)||!isFinite(lat)) return;
+      document.getElementById('lon').value=lon.toFixed(3);
+      document.getElementById('lat').value=lat.toFixed(3);
+      clearStation();
+      map.setView([lat,lon],10);
+      ask(lon,lat);
+      box.innerHTML=''; input.value='';
+    });
+  }catch(e){
+    if(seq===placeSeq)
+      box.innerHTML='<div class="note">Place search needs internet access.</div>';
+  }
+}
+document.getElementById('place').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();searchPlace();}
+});
 
 function haversine(lon1,lat1,lon2,lat2){
   const r=6371, rad=x=>x*Math.PI/180;
@@ -258,13 +458,31 @@ const SEASON_SHORT={FIM:'FIM · Mar–Apr',SWM:'SWM · May–Sep',
                     SIM:'SIM · Oct–Nov',NEM:'NEM · Dec–Feb'};
 let patMeta=null, lastResult=null;
 let unit='depth';
+let customDur=null;
 const storm={season:'SWM',duration:24,pattern:0};
 const patCache={};
+const arfCache={};
 fetch('/api/patterns').then(r=>r.json()).then(m=>{
   patMeta=m; if(lastResult) render(lastResult.d,lastResult.T);
 }).catch(()=>{});
 map.createPane('surfacePane');
 map.getPane('surfacePane').style.zIndex=350;
+map.createPane('districtPane');
+map.getPane('districtPane').style.zIndex=450;
+
+function mapParams(p){
+  const c=map.getCenter();
+  p.set('mlat',c.lat.toFixed(4));
+  p.set('mlon',c.lng.toFixed(4));
+  p.set('mz',String(map.getZoom()));
+  return p;
+}
+function saveMapView(){
+  const p=new URLSearchParams(location.search);
+  mapParams(p);
+  history.replaceState(null,'','?'+p.toString());
+}
+map.on('moveend zoomend',saveMapView);
 
 const legend=L.control({position:'bottomright'});
 let legendDiv=null;
@@ -369,7 +587,7 @@ function pchip(xs, ys, n=240){
   return out;
 }
 
-function chart(d, T, isInt, siteVals){
+function chart(d, T, isInt, siteVals, customDur){
   const j=RET.indexOf(T), w=300, h=180, m={l:50,r:isInt?12:32,t:14,b:38};
   const xs=DUR.map(v=>Math.log10(v));
   const lo=d.lower.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
@@ -464,6 +682,15 @@ function chart(d, T, isInt, siteVals){
     <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="#5d6b7a"/>
     <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="#5d6b7a">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
   const ytitle=isInt?'Rainfall intensity (mm/h)':'Rainfall depth (mm)';
+  const lx0=isInt ? w-m.r-82 : m.l+8;
+  let customMark='';
+  if(customDur){
+    const cx=px(Math.log10(customDur));
+    customMark=`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${m.t}"
+      y2="${h-m.b}" stroke="#b06a3b" stroke-width=".8" stroke-dasharray="3 2"/>
+      <text x="${cx.toFixed(1)}" y="${h-m.b-4}" text-anchor="middle" font-size="7"
+      fill="#b06a3b" paint-order="stroke" stroke="#fff" stroke-width="2">${customDur} h</text>`;
+  }
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Depth-duration curves by return period">
     ${xminor}${xg}${yg}
     <path d="${area}" fill="#1f5f8b" fill-opacity=".12" stroke="none"/>
@@ -475,23 +702,24 @@ function chart(d, T, isInt, siteVals){
       stroke-width="1.1" stroke-dasharray="2 2"/>`:''}
     ${sitePts?siteVals.map((v,i)=>v==null?'':`<circle cx="${px(xs[i]).toFixed(1)}"
       cy="${py(v).toFixed(1)}" r="1.7" fill="#b06a3b"/>`).join(''):''}
+    ${customMark}
     <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
     <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
     <g font-size="7.5" fill="#5d6b7a" pointer-events="none">
-      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+9}" y2="${m.t+9}"
+      <line x1="${lx0}" x2="${lx0+20}" y1="${m.t+9}" y2="${m.t+9}"
         stroke="#1f5f8b" stroke-width="1.8"/>
-      <text x="${m.l+34}" y="${m.t+12}">selected</text>
-      <rect x="${m.l+8}" y="${m.t+17}" width="20" height="7"
+      <text x="${lx0+26}" y="${m.t+12}">selected</text>
+      <rect x="${lx0}" y="${m.t+17}" width="20" height="7"
         fill="#1f5f8b" fill-opacity=".12"/>
-      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+17}" y2="${m.t+17}"
+      <line x1="${lx0}" x2="${lx0+20}" y1="${m.t+17}" y2="${m.t+17}"
         stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
-      <text x="${m.l+34}" y="${m.t+23}">95% band</text>
-      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+29}" y2="${m.t+29}"
+      <text x="${lx0+26}" y="${m.t+23}">95% band</text>
+      <line x1="${lx0}" x2="${lx0+20}" y1="${m.t+29}" y2="${m.t+29}"
         stroke="#1f5f8b" stroke-width=".7" stroke-opacity=".35"/>
-      <text x="${m.l+34}" y="${m.t+35}">2–250 yr</text>
-      ${sitePts?`<line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+41}" y2="${m.t+41}"
+      <text x="${lx0+26}" y="${m.t+35}">2–250 yr</text>
+      ${sitePts?`<line x1="${lx0}" x2="${lx0+20}" y1="${m.t+41}" y2="${m.t+41}"
         stroke="#b06a3b" stroke-width="1.1" stroke-dasharray="2 2"/>
-      <text x="${m.l+34}" y="${m.t+47}">gauge</text>`:''}
+      <text x="${lx0+26}" y="${m.t+47}">gauge</text>`:''}
     </g>
     ${endLabels}
     ${yrLabel}
@@ -554,6 +782,14 @@ function render(d, T){
     return isInt ? arr[j][0]*cf/dur : arr[j][0]*cf;
   }) : null;
   const siteOK=siteVals && siteVals.some(v=>v!=null && isFinite(v));
+  const cd=customDur && customDur>=1 && customDur<=120 ? Math.round(customDur) : null;
+  const custom=cd ? customValues(d,T,cd,isInt,siteTable) : null;
+  const cdp=isInt?1:0;
+  const customRow=custom ? `<tr class="custom-row"><td>${cd}</td>
+    <td>${custom.dep.toFixed(cdp)}</td>
+    <td class="band">${custom.lo.toFixed(cdp)}–${custom.up.toFixed(cdp)}</td>
+    ${siteOK?`<td>${custom.gauge==null?'–':custom.gauge.toFixed(cdp)}</td>`:''}
+    ${hasArf?`<td>${custom.arf==null?'–':custom.arf.toFixed(2)}</td>`:''}</tr>` : '';
   const rows = DUR.map((dur,i)=>{
     const div=isInt?dur:1, dp=isInt?1:0;
     const sv=siteOK?siteVals[i]:null;
@@ -571,28 +807,98 @@ function render(d, T){
       <option value="depth" ${isInt?'':'selected'}>Depth (mm)</option>
       <option value="intensity" ${isInt?'selected':''}>Intensity (mm/h)</option>
     </select>
+    <div class="row">
+      <div><input id="cdur" type="number" min="1" max="120" step="1"
+        placeholder="Custom duration (h)" value="${cd||''}"></div>
+    </div>
+    ${custom?`<div class="custom-result"><b>${cd} h</b> ·
+      ${custom.dep.toFixed(cdp)} ${isInt?'mm/h':'mm'} · 95%
+      ${custom.lo.toFixed(cdp)}–${custom.up.toFixed(cdp)}
+      ${custom.arf!=null?` · ARF ${custom.arf.toFixed(2)}`:''}
+      ${custom.gauge!=null?` · gauge ${custom.gauge.toFixed(cdp)}`:''}
+      ${d.climate?` · climate ×${custom.cf.toFixed(2)}`:''}</div>`:''}
     <div class="actions">
       <button id="dlcsv" title="All durations and return periods">CSV</button>
       <button id="dljson" title="Raw result as JSON">JSON</button>
       <button id="share" title="Copy a link to this result">Copy link</button>
     </div>
     <div class="note" id="sharemsg"></div>
-    ${chart(d,T,isInt,siteOK?siteVals:null)}
-    <table><thead><tr><th>h</th><th>${siteOK?(isInt?'grid mm/h':'grid mm'):(isInt?'mm/h':'depth')}</th><th>95% band</th>${siteOK?'<th>gauge</th>':''}${hasArf?'<th>ARF</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+    ${chart(d,T,isInt,siteOK?siteVals:null,cd)}
+    <table><thead><tr><th>h</th><th>${siteOK?(isInt?'grid mm/h':'grid mm'):(isInt?'mm/h':'depth')}</th><th>95% band</th>${siteOK?'<th>gauge</th>':''}${hasArf?'<th>ARF</th>':''}</tr></thead><tbody>${rows}${customRow}</tbody></table>
     <div class="note">${isInt?'Millimetres per hour.':'Millimetres.'} Band is the full-chain bootstrap; upper ratio clipped at 2.5×.
       ${siteOK?`At-site column from ${esc(atSite.f.properties.name)} (${esc(atSite.f.properties.id)}, ${atSite.km.toFixed(1)} km); the grid is interpolated${d.area_km2?' areal':''}.`:''}
       ${hasArf?'ARF is interpolated; sub-daily values are held at the smallest tabulated area (79–387 km²).':''}</div>
     ${climatePanel(d,T)}
+    ${arfPanel(d,T)}
     ${stormSection()}`;
   document.getElementById('tret').onchange=e=>render(d, Number(e.target.value));
   document.getElementById('unit').onchange=e=>{unit=e.target.value; render(d,T);};
+  const cdi=document.getElementById('cdur');
+  if(cdi) cdi.onchange=()=>{
+    const v=Math.round(Number(cdi.value));
+    customDur=(isFinite(v)&&v>=1&&v<=120)?v:null;
+    render(d,T);
+  };
   document.getElementById('dlcsv').onclick=()=>downloadCSV(d);
   document.getElementById('dljson').onclick=()=>downloadJSON(d);
   document.getElementById('share').onclick=shareLink;
   const ng=document.getElementById('nearestGo');
   if(ng) ng.onclick=e=>{e.preventDefault(); const f=stations[ng.dataset.id]; if(f) pickStation(f);};
   wireStorm(d,T);
+  wireArf(d,T);
   updateURL(d,T);
+}
+
+function mixLog(vals,dur){
+  const i=DUR.indexOf(dur);
+  if(i>=0) return vals[i];
+  const t=Math.log(dur);
+  let k=0;
+  while(k<DUR.length-2 && Math.log(DUR[k+1])<t) k++;
+  const x0=Math.log(DUR[k]), x1=Math.log(DUR[k+1]);
+  const w=(t-x0)/(x1-x0);
+  return Math.exp(Math.log(Math.max(vals[k],1e-9))*(1-w)
+    +Math.log(Math.max(vals[k+1],1e-9))*w);
+}
+
+function mixLin(vals,dur){
+  const i=DUR.indexOf(dur);
+  if(i>=0) return vals[i];
+  const t=Math.log(dur);
+  let k=0;
+  while(k<DUR.length-2 && Math.log(DUR[k+1])<t) k++;
+  const x0=Math.log(DUR[k]), x1=Math.log(DUR[k+1]);
+  const w=(t-x0)/(x1-x0);
+  return vals[k]*(1-w)+vals[k+1]*w;
+}
+
+function customValues(d,T,dur,isInt,siteTable){
+  const j=RET.indexOf(T);
+  const cfacs=d.climate_factor ? DUR.map((_,i)=>d.climate_factor[i][j]) : DUR.map(()=>1);
+  const cf=d.climate && dur>=24 ? mixLin(cfacs,dur) : 1;
+  const gbase=DUR.map((_,i)=>d.depth[i][j]/(cfacs[i]||1));
+  const glo=DUR.map((_,i)=>d.lower[i][j]/(cfacs[i]||1));
+  const gup=DUR.map((_,i)=>d.upper[i][j]/(cfacs[i]||1));
+  let gauge=null;
+  if(siteTable){
+    const arr=DUR.map((dd,i)=>{
+      const a=siteTable[String(dd)];
+      return a && a[j] ? a[j][0] : null;
+    });
+    if(arr.every(v=>v!=null&&isFinite(v))){
+      const base=arr.map((v,i)=>v/(cfacs[i]||1));
+      gauge=mixLog(base,dur)*cf;
+    }
+  }
+  const div=isInt?dur:1;
+  return {
+    dur, cf,
+    dep:mixLog(gbase,dur)*cf/div,
+    lo:mixLog(glo,dur)*cf/div,
+    up:mixLog(gup,dur)*cf/div,
+    arf:d.arf ? mixLin(DUR.map((_,i)=>d.arf[i][j]),dur) : null,
+    gauge:gauge==null?null:gauge/div
+  };
 }
 
 function climatePanel(d,T){
@@ -613,6 +919,90 @@ function climatePanel(d,T){
     <div class="note">Median and ensemble 5th–95th percentile across seven CMIP6 models.
       Factors apply to 24 h–5 d; 1–12 h are unchanged.</div>
   </div>`;
+}
+
+function arfPanel(d,T){
+  if(!Array.isArray(d.arf) || !d.area_km2) return '';
+  const opts=DUR.map(v=>`<option value="${v}" ${v===24?'selected':''}>${v} h</option>`).join('');
+  return `<div class="arf-panel">
+    <label>Areal reduction · ${d.area_km2} km²</label>
+    <select id="arfDur">${opts}</select>
+    <div id="arfchart"></div>
+    <div class="note" id="arfnote"></div>
+  </div>`;
+}
+
+function arfChart(points,area,factor){
+  const w=300, h=150, m={l:42,r:12,t:12,b:34};
+  const xs=points.map(p=>Math.log10(p.area_km2));
+  const vals=points.map(p=>p.factor).concat([factor]);
+  const xmin=Math.min(...xs,Math.log10(area));
+  const xmax=Math.max(...xs,Math.log10(area));
+  const ymin=Math.min(0.4,Math.floor(Math.min(...vals)*10)/10);
+  const ymax=Math.max(1.0,Math.ceil(Math.max(...vals)*10)/10);
+  const px=v=>m.l+(v-xmin)/((xmax-xmin)||1)*(w-m.l-m.r);
+  const py=v=>h-m.b-(v-ymin)/((ymax-ymin)||1)*(h-m.t-m.b);
+  const line=points.map((p,i)=>`${i?'L':'M'}${px(Math.log10(p.area_km2)).toFixed(1)},${py(p.factor).toFixed(1)}`).join('');
+  const dots=points.map(p=>`<circle cx="${px(Math.log10(p.area_km2)).toFixed(1)}"
+    cy="${py(p.factor).toFixed(1)}" r="1.7" fill="#1f5f8b"/>`).join('');
+  const ax=px(Math.max(xmin,Math.min(xmax,Math.log10(area))));
+  const ay=py(factor);
+  const xticks=points.map(p=>{const x=px(Math.log10(p.area_km2));
+    return `<line x1="${x}" x2="${x}" y1="${h-m.b}" y2="${h-m.b+3}" stroke="#5d6b7a"/>
+      <text x="${x}" y="${h-m.b+13}" font-size="7" text-anchor="middle" fill="#5d6b7a">${p.area_km2}</text>`}).join('');
+  const yticks=[]; for(let v=ymin;v<=ymax+1e-9;v+=0.2) yticks.push(v);
+  const yg=yticks.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${py(v)}" y2="${py(v)}" stroke="#eef4f9"/>
+    <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="#5d6b7a"/>
+    <text x="${m.l-5}" y="${py(v)+3}" font-size="7" text-anchor="end" fill="#5d6b7a">${v.toFixed(1)}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Areal reduction factor by catchment area">
+    ${yg}
+    <path d="${line}" fill="none" stroke="#1f5f8b" stroke-width="1.4"/>
+    ${dots}
+    <line x1="${ax.toFixed(1)}" x2="${ax.toFixed(1)}" y1="${m.t}" y2="${h-m.b}"
+      stroke="#b06a3b" stroke-width=".8" stroke-dasharray="3 2"/>
+    <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="2.6" fill="#b06a3b"/>
+    <text x="${(ax+5).toFixed(1)}" y="${(ay-4).toFixed(1)}" font-size="7" fill="#b06a3b"
+      paint-order="stroke" stroke="#fff" stroke-width="2">${factor.toFixed(2)}</text>
+    <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
+    <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
+    ${xticks}
+    <text x="12" y="${(m.t+h-m.b)/2}" transform="rotate(-90 12 ${(m.t+h-m.b)/2})"
+      text-anchor="middle" font-size="8" fill="#5d6b7a">ARF</text>
+    <text x="${(m.l+w-m.r)/2}" y="${h-3}" text-anchor="middle"
+      font-size="8" fill="#5d6b7a">Catchment area (km², log scale)</text></svg>`;
+}
+
+function loadArf(d,T){
+  const el=document.getElementById('arfchart');
+  if(!el) return;
+  const sel=document.getElementById('arfDur');
+  const dur=Number(sel.value);
+  const factor=d.arf[DUR.indexOf(dur)][RET.indexOf(T)];
+  const key=dur+'|'+T;
+  const draw=data=>{
+    const pts=data.points||[];
+    if(!pts.length){el.innerHTML='<div class="note">No ARF tabulation for this duration.</div>';return;}
+    el.innerHTML=arfChart(pts,d.area_km2,factor);
+    const a0=pts[0].area_km2, a1=pts[pts.length-1].area_km2;
+    const out=d.area_km2<a0||d.area_km2>a1;
+    document.getElementById('arfnote').textContent=
+      `At ${d.area_km2} km²: ARF ${factor.toFixed(2)} at ${dur} h, ${T} yr. `+
+      `Grid depths are reduced; at-site gauge values are not. Sub-daily ARF is `+
+      `satellite-derived and unreliable below 200 km².`+
+      (out?` The entered area is outside ${a0}–${a1} km²; the nearest tabulated value is used.`:'');
+  };
+  if(arfCache[key]){draw(arfCache[key]);return;}
+  el.innerHTML='<div class="note">Loading ARF…</div>';
+  fetch(`/api/arf?duration=${dur}&T=${T}`).then(r=>r.json()).then(x=>{
+    arfCache[key]=x; draw(x);
+  }).catch(()=>{el.innerHTML='<div class="note">Could not load ARF.</div>';});
+}
+
+function wireArf(d,T){
+  const sel=document.getElementById('arfDur');
+  if(!sel) return;
+  sel.onchange=()=>loadArf(d,T);
+  loadArf(d,T);
 }
 
 function stormSection(){
@@ -725,11 +1115,13 @@ function downloadJSON(d){
 function updateURL(d,T){
   const p=new URLSearchParams({lon:d.lon.toFixed(3),lat:d.lat.toFixed(3),T:String(T)});
   if(d.area_km2) p.set('area',String(d.area_km2));
+  if(customDur) p.set('cdur',String(customDur));
   const cv=document.getElementById('climate')?.value||'';
   if(cv){const [s,e]=cv.split('|');p.set('scenario',s);p.set('epoch',e);}
   if(unit==='intensity') p.set('unit','intensity');
   if(patMeta){p.set('season',storm.season);p.set('sdur',String(storm.duration));
               p.set('spattern',String(storm.pattern));}
+  mapParams(p);
   history.replaceState(null,'','?'+p.toString());
 }
 function shareLink(){
@@ -782,15 +1174,20 @@ map.on('click',e=>{clearStation();
 
 (()=>{
   const p=new URLSearchParams(location.search);
+  const mlat=parseFloat(p.get('mlat')), mlon=parseFloat(p.get('mlon'));
+  const mz=parseFloat(p.get('mz'));
+  if(isFinite(mlat)&&isFinite(mlon)&&isFinite(mz)) map.setView([mlat,mlon],mz);
   const lon=parseFloat(p.get('lon')), lat=parseFloat(p.get('lat'));
   const area=parseFloat(p.get('area')), T=parseInt(p.get('T'),10);
   const season=(p.get('season')||'').toUpperCase();
   const sdur=parseInt(p.get('sdur'),10), sp=parseInt(p.get('spattern'),10);
+  const cdur=parseInt(p.get('cdur'),10);
   const scen=p.get('scenario'), ep=p.get('epoch');
   if(p.get('unit')==='intensity') unit='intensity';
   if(season) storm.season=season;
   if(isFinite(sdur)) storm.duration=sdur;
   if(isFinite(sp)) storm.pattern=sp;
+  if(isFinite(cdur)&&cdur>=1&&cdur<=120) customDur=cdur;
   if(scen&&ep){
     const sel=document.getElementById('climate'), v=scen+'|'+ep;
     if([...sel.options].some(o=>o.value===v)){sel.value=v;loadSurface();}

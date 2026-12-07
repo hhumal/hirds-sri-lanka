@@ -188,6 +188,24 @@ def climate_meta():
 def climate_ok(scenario, epoch):
     return (scenario, epoch) in {(s, e) for (_, _, s, e) in climate_table()}
 
+def arf_curve(duration, T):
+    key = (duration, T)
+    cache = _s.setdefault("arf_curves", {})
+    if key in cache:
+        return cache[key]
+    arf = state()["arf"]
+    tab = [1, 3, 6, 12, 24, 48, 72, 120]
+    near = min(tab, key=lambda d: abs(d - duration))
+    areas = sorted(int(a) for a in arf[arf.duration_h == near].area_km2.unique())
+    pts = []
+    for a in areas:
+        f = arf_factors(arf, a)
+        if duration in f and T in f[duration]:
+            pts.append({"area_km2": a, "factor": round(float(f[duration][T]), 4)})
+    out = {"duration_h": duration, "return_period": T, "points": pts}
+    cache[key] = out
+    return out
+
 def query(lon, lat, area=None, scenario=None, epoch=None):
     s = state()
     g = s["grid"]
@@ -306,7 +324,8 @@ def surface(duration, T, scenario=None, epoch=None):
 
 def districts():
     if "dist" not in _s:
-        d = gpd.read_file(DIST)[["adm2_pcode", "geometry"]].to_crs(4326)
+        d = gpd.read_file(DIST)[["adm2_pcode", "adm2_name", "center_lat",
+                                 "center_lon", "geometry"]].to_crs(4326)
         d["geometry"] = d.geometry.simplify(0.004, preserve_topology=True)
         _s["dist"] = json.loads(d.to_json())
     return _s["dist"]
@@ -353,6 +372,8 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(200, json.dumps(data))
             elif p.path == "/api/climate":
                 self._send(200, json.dumps(climate_meta()))
+            elif p.path == "/api/arf":
+                self._send(200, json.dumps(arf_curve(int(q["duration"][0]), int(q["T"][0]))))
             elif p.path == "/api/surface":
                 scenario = (q.get("scenario", [""])[0] or None)
                 epoch = (q.get("epoch", [""])[0] or None)

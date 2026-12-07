@@ -31,8 +31,10 @@ either. The Data section below says where those live locally.
     python -I platform/server.py 8765      ->  http://localhost:8765
 
 Map of the 241 gauges over OpenStreetMap (or a plain background) and the selected 1 km
-depth surface, with a control for duration and return period. Jump to a gauge from the
-station list or click anywhere to get the
+depth surface, with a control for duration and return period. The map view (centre and
+zoom) is part of the permalink; a place-name search jumps to a town or address, gauges can
+be filtered by record suitability, and district names can be shown or hidden. Jump to a
+gauge from the station list or click anywhere to get the
 design depths at that point, with the 95% band and the depth-duration curve; entering a
 catchment area applies the areal reduction factor and shows it by duration. Clicking a
 gauge opens its record span, completeness, elevation, mean annual and maximum daily
@@ -41,12 +43,18 @@ selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both 
 result and the map surface, and reports the ensemble 5th–95th percentile by duration.
 Results can be switched between depth and intensity, report the
 nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
-seasonal design storm at any duration from 1 to 120 h. The result panel can also be
+seasonal design storm at any duration from 1 to 120 h; entering a custom duration adds an
+interpolated result row and chart marker. The result panel can also be
 expanded to a full-page view. The depth–duration chart shows the full 2–250-year family,
 with the selected period highlighted and its 95% band shaded. At a gauge — or within
 2 km of one — the table and chart also show the gauge's at-site depths alongside the
-interpolated grid values. The JSON endpoints are
-`/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface` and `/api/climate`.
+interpolated grid values. An areal-reduction panel plots ARF against catchment area for
+the selected duration and return period, marking the entered area. An expandable Methods
+& caveats panel documents the data,
+method, at-site-versus-grid interpretation, limitations, version and citation. The JSON
+endpoints are
+`/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface`, `/api/arf`,
+`/api/stations`, `/api/districts` and `/api/climate`.
 
 ## Data
 
@@ -132,6 +140,10 @@ observed — see the caveats.
 12. **OpenStreetMap tiles** require internet access and are subject to the OSM tile usage
     policy; attribution is shown on the map. The plain background remains available as a
     fallback.
+13. **Place search** calls the public OpenStreetMap Nominatim service from the browser and
+    needs internet access. It is subject to the Nominatim usage policy; a production
+    deployment should use its own geocoder or a proxy rather than relying on the public
+    endpoint.
 
 ## Licence and attribution
 
