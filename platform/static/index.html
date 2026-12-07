@@ -77,12 +77,13 @@
           font-weight:600;cursor:pointer}
   .expand:hover{filter:none;background:#e6f0f8}
   #side.full{position:fixed;inset:0;width:100%;min-width:0;max-height:100vh;z-index:1200;
-             border:0;background:#fff}
-  #side.full header{position:sticky;top:0;z-index:2;background:#fff;width:100%;
-                    max-width:1200px;margin:0 auto}
-  #side.full .panel:not(#result):not(#about){display:none}
-  #side.full #result{width:100%;max-width:1200px;margin:0 auto;border-bottom:0}
-  #side.full #about{width:100%;max-width:1200px;margin:0 auto}
+             border:0;background:#fff;display:grid;
+             grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+             overflow-y:auto}
+  #side.full header{grid-column:1/-1;position:sticky;top:0;z-index:2;background:#fff;
+                    width:100%;max-width:1200px;margin:0 auto}
+  #side.full #result{grid-column:1/-1;width:100%;max-width:1200px;margin:0 auto;border-bottom:0}
+  #side.full #about{grid-column:1/-1;width:100%;max-width:1200px;margin:0 auto}
   #side.full #result select{max-width:420px}
   #side.full .storm .row,#side.full .storm>select{max-width:420px}
   #side.full .panel,#side.full header{padding-left:max(18px,4vw);padding-right:max(18px,4vw)}
@@ -109,6 +110,9 @@
     #side{position:absolute;z-index:800;left:10px;top:10px;width:min(320px,calc(100% - 20px));
           max-height:calc(100vh - 44px);border:1px solid var(--line);border-radius:10px;
           box-shadow:0 4px 18px rgba(20,30,45,.18);min-width:0}
+  }
+@media (max-width: 600px){
+    #side.full{grid-template-columns:1fr}
   }
 </style></head>
 <body><div id="app">
