@@ -363,13 +363,16 @@ function pchip(xs, ys, n=240){
 }
 
 function chart(d, T, isInt){
-  const j=RET.indexOf(T), w=300, h=180, m={l:50,r:10,t:14,b:38};
+  const j=RET.indexOf(T), w=300, h=180, m={l:50,r:32,t:14,b:38};
   const xs=DUR.map(v=>Math.log10(v));
   const lo=d.lower.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
   const hi=d.upper.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
   const mid=d.depth.map((r,i)=>isInt?r[j]/DUR[i]:r[j]);
+  const families=RET.map((tt,jj)=>({T:tt,
+    pts:pchip(xs,d.depth.map((r,i)=>isInt?r[jj]/DUR[i]:r[jj]))}));
   const xmin=0, xmax=Math.log10(120);
-  const raw=Math.max(...hi,1e-9), step=niceStep(raw/4);
+  const allVals=families.flatMap(f=>f.pts.map(q=>q[1]));
+  const raw=Math.max(...allVals,...hi,1e-9), step=niceStep(raw/4);
   const ymax=Math.max(step,Math.ceil(raw/step)*step);
   const yticks=[]; for(let v=0;v<=ymax+1e-9;v+=step) yticks.push(v);
   const px=v=>m.l+(v-xmin)/(xmax-xmin)*(w-m.l-m.r);
@@ -378,6 +381,23 @@ function chart(d, T, isInt){
   const path=a=>a.map(([x,y],i)=>`${i?'L':'M'}${px(x).toFixed(1)},${py(y).toFixed(1)}`).join('');
   const area=path(hiPts)+[...loPts].reverse().map(([x,y])=>
     `L${px(x).toFixed(1)},${py(y).toFixed(1)}`).join('')+'Z';
+  const otherPaths=families.filter((_,k)=>k!==j).map(f=>
+    `<path d="${path(f.pts)}" fill="none" stroke="#1f5f8b" stroke-width=".7"
+      stroke-opacity=".35"/>`).join('');
+  const labels=families.map((f,k)=>({T:f.T,y:py(f.pts[f.pts.length-1][1]),sel:k===j}))
+    .sort((a,b)=>a.y-b.y);
+  for(let i=1;i<labels.length;i++){
+    if(labels[i].y-labels[i-1].y<8) labels[i].y=labels[i-1].y+8;
+  }
+  if(labels.length){
+    if(labels[0].y<m.t+4){
+      const d0=m.t+4-labels[0].y; labels.forEach(l=>l.y+=d0);
+    }
+    const over=labels[labels.length-1].y-(h-m.b-2);
+    if(over>0) labels.forEach(l=>l.y-=over);
+  }
+  const endLabels=labels.map(l=>`<text x="${w-m.r+3}" y="${(l.y+3).toFixed(1)}"
+    font-size="7" fill="#5d6b7a" font-weight="${l.sel?700:400}">${l.T}</text>`).join('');
   const labeled=new Set([1,2,3,6,12,24,48,72,120]);
   const minor=[];
   for(let e=0;e<=2;e++){
@@ -398,24 +418,30 @@ function chart(d, T, isInt){
     <line x1="${m.l-3}" x2="${m.l}" y1="${py(v)}" y2="${py(v)}" stroke="#5d6b7a"/>
     <text x="${m.l-5}" y="${py(v)+3}" font-size="8" text-anchor="end" fill="#5d6b7a">${v===0?'0':(v>=10?v.toFixed(0):v.toFixed(1))}</text>`).join('');
   const ytitle=isInt?'Rainfall intensity (mm/h)':'Rainfall depth (mm)';
-  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Depth-duration curve">
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Depth-duration curves by return period">
     ${xminor}${xg}${yg}
     <path d="${area}" fill="#1f5f8b" fill-opacity=".12" stroke="none"/>
-    <path d="${path(midPts)}" fill="none" stroke="#1f5f8b" stroke-width="1.8"/>
+    ${otherPaths}
     <path d="${path(loPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
     <path d="${path(hiPts)}" fill="none" stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
+    <path d="${path(midPts)}" fill="none" stroke="#1f5f8b" stroke-width="1.8"/>
     <line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#5d6b7a"/>
     <line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#5d6b7a"/>
-    <g font-size="8" fill="#5d6b7a" pointer-events="none">
+    <g font-size="7.5" fill="#5d6b7a" pointer-events="none">
       <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+9}" y2="${m.t+9}"
         stroke="#1f5f8b" stroke-width="1.8"/>
-      <text x="${m.l+34}" y="${m.t+12}">estimate</text>
-      <rect x="${m.l+8}" y="${m.t+19}" width="20" height="7"
+      <text x="${m.l+34}" y="${m.t+12}">selected</text>
+      <rect x="${m.l+8}" y="${m.t+17}" width="20" height="7"
         fill="#1f5f8b" fill-opacity=".12"/>
-      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+19}" y2="${m.t+19}"
+      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+17}" y2="${m.t+17}"
         stroke="#1f5f8b" stroke-width=".7" stroke-dasharray="3 2"/>
-      <text x="${m.l+34}" y="${m.t+25}">95% band</text>
+      <text x="${m.l+34}" y="${m.t+23}">95% band</text>
+      <line x1="${m.l+8}" x2="${m.l+28}" y1="${m.t+29}" y2="${m.t+29}"
+        stroke="#1f5f8b" stroke-width=".7" stroke-opacity=".35"/>
+      <text x="${m.l+34}" y="${m.t+35}">2–250 yr</text>
     </g>
+    ${endLabels}
+    <text x="${w-m.r+3}" y="${m.t-4}" font-size="7" fill="#5d6b7a">yr</text>
     ${xticks}
     <text x="13" y="${(m.t+h-m.b)/2}" transform="rotate(-90 13 ${(m.t+h-m.b)/2})"
       text-anchor="middle" font-size="9" fill="#5d6b7a">${ytitle}</text>
