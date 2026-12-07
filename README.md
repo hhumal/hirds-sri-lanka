@@ -61,6 +61,25 @@ endpoints are
 `/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface`, `/api/annual`, `/api/arf`,
 `/api/stations`, `/api/districts`, `/api/boundary` and `/api/climate`.
 
+## Deployment
+
+Live site: https://hirds-sri-lanka.netlify.app
+
+The public site is static Netlify hosting with four small JavaScript functions. The derived
+data is not in git, so build the bundle locally and deploy it:
+
+    npm install
+    python -I scripts/build_web.py
+    netlify dev
+    netlify deploy --prod --dir=dist
+
+`scripts/build_web.py` writes `dist/` with the frontend, compact 1 km grid chunks,
+pre-rendered depth and annual-rainfall WebP surfaces, and the JSON tables. The first build
+renders 241 surfaces and takes a few minutes; `--skip-surfaces` reuses them after a grid or
+metadata change. Netlify Functions provide `/api/query`, `/api/surface`, `/api/arf` and
+`/api/patterns`; the other endpoints are static rewrites. `dist/` and `node_modules/` are
+ignored. Rebuild and redeploy after the analysis data changes.
+
 ## Data
 
 - `data/03_processed/` — `stations.csv` (316 gauges), `observations_daily.parquet` (3.3 M rows)

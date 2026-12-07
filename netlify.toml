@@ -1,0 +1,41 @@
+[build]
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/stations"
+  to = "/data/stations.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/districts"
+  to = "/data/districts.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/boundary"
+  to = "/data/boundary.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/climate"
+  to = "/data/climate.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/annual"
+  to = "/data/annual.json"
+  status = 200
+
+[[headers]]
+  for = "/data/grid/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/surfaces/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

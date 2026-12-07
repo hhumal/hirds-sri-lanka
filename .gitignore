@@ -38,6 +38,11 @@ Thumbs.db
 # Python and LaTeX build artefacts
 __pycache__/
 *.pyc
+
+# Netlify build output and local state
+dist/
+node_modules/
+.netlify/
 *.blg
 *.spl
 
@@ -47,3 +52,5 @@ submission/
 scripts/check_manuscript.py
 scripts/make_paper_figures.py
 scripts/verify_submission.py
+
+deno.lock

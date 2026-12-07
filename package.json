@@ -1,0 +1,13 @@
+{
+  "name": "hirds-sri-lanka-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "python -I scripts/build_web.py",
+    "dev": "netlify dev",
+    "deploy": "netlify deploy --prod --dir=dist"
+  },
+  "dependencies": {
+    "proj4": "^2.23.0"
+  }
+}
