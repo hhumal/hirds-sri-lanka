@@ -175,6 +175,9 @@ def climate_table():
         d = pd.read_csv(CLIMATE)
         _s["clim"] = {(int(r.duration_h), int(r.return_period), r.scenario, r.epoch):
                       float(r.factor) for r in d.itertuples()}
+        _s["clim_bounds"] = {(int(r.duration_h), int(r.return_period), r.scenario, r.epoch):
+                             (float(r.factor), float(r.lower), float(r.upper))
+                             for r in d.itertuples()}
     return _s["clim"]
 
 def climate_meta():
@@ -198,16 +201,22 @@ def query(lon, lat, area=None, scenario=None, epoch=None):
            "durations": DUR, "returns": RET, "depth": [], "lower": [], "upper": []}
     fac_by = arf_factors(s["arf"], area) if area else None
     clim = climate_table() if scenario and epoch else {}
+    bounds = _s.get("clim_bounds", {}) if clim else {}
     D = np.zeros((len(DUR), len(RET))); L = np.zeros_like(D); U = np.zeros_like(D)
     Fmat = np.ones_like(D)
+    CFmat = np.ones_like(D)
+    CLmat = np.ones_like(D); CUmat = np.ones_like(D)
     for a, d in enumerate(DUR):
         for b, T in enumerate(RET):
             v = float(row[f"d{d}h_T{T}"])
             lo = float(s["unc"].lower_ratio.sel(duration_h=d, return_period=T).values[rw, col])
             up = float(s["unc"].upper_ratio.sel(duration_h=d, return_period=T).values[rw, col])
             fac = fac_by[d][T] if fac_by else 1.0
-            cf = clim.get((d, T, scenario, epoch), 1.0) if clim else 1.0
+            cf, cflo, cfhi = bounds.get((d, T, scenario, epoch), (1.0, 1.0, 1.0))
             Fmat[a, b] = fac
+            CFmat[a, b] = cf
+            CLmat[a, b] = cflo
+            CUmat[a, b] = cfhi
             D[a, b], L[a, b], U[a, b] = v * fac * cf, v * lo * fac * cf, v * up * fac * cf
     acc = {}
     for key, M in (("depth", D), ("lower", L), ("upper", U)):
@@ -229,6 +238,9 @@ def query(lon, lat, area=None, scenario=None, epoch=None):
         out["arf"] = [[round(float(v), 4) for v in r] for r in Fmat]
     if scenario and epoch:
         out["climate"] = {"scenario": scenario, "epoch": epoch}
+        out["climate_factor"] = [[round(float(v), 4) for v in r] for r in CFmat]
+        out["climate_lower"] = [[round(float(v), 4) for v in r] for r in CLmat]
+        out["climate_upper"] = [[round(float(v), 4) for v in r] for r in CUmat]
     return out
 
 def surface(duration, T, scenario=None, epoch=None):

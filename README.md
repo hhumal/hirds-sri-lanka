@@ -38,11 +38,14 @@ catchment area applies the areal reduction factor and shows it by duration. Clic
 gauge opens its record span, completeness, elevation, mean annual and maximum daily
 rainfall, source and station 100-year 24-hour depth. A climate
 selector applies the 24 h – 5 d factors for an SSP scenario and epoch to both the point
-result and the map surface. Results can be switched between depth and intensity, report the
+result and the map surface, and reports the ensemble 5th–95th percentile by duration.
+Results can be switched between depth and intensity, report the
 nearest gauge, and be downloaded as CSV or JSON, shared by permalink, and extended into a
 seasonal design storm at any duration from 1 to 120 h. The result panel can also be
 expanded to a full-page view. The depth–duration chart shows the full 2–250-year family,
-with the selected period highlighted and its 95% band shaded. The JSON endpoints are
+with the selected period highlighted and its 95% band shaded. At a gauge — or within
+2 km of one — the table and chart also show the gauge's at-site depths alongside the
+interpolated grid values. The JSON endpoints are
 `/api/query?lon=&lat=&area=`, `/api/patterns`, `/api/surface` and `/api/climate`.
 
 ## Data
