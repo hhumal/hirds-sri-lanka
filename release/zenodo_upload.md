@@ -8,7 +8,7 @@ Create a new upload at zenodo.org → **New upload** → *Software*, then fill:
 | **Resource type** | Software |
 | **Version** | 1.1.0 |
 | **Language** | English |
-| **Licence** | **Choose one** — MIT, Apache-2.0 or GPL-3.0 are the usual choices for research code. Zenodo will not publish without one. Add the matching `LICENSE` file to the archive. |
+| **Licence** | MIT (already on the record) |
 | **Keywords** | design rainfall; intensity-duration-frequency; L-moments; regional frequency analysis; rainfall disaggregation; climate change; Sri Lanka |
 | **Funding** | None |
 
@@ -45,9 +45,8 @@ Create a new upload at zenodo.org → **New upload** → *Software*, then fill:
 
 **After publishing**
 
-1. Copy the DOI Zenodo assigns.
-2. In `manuscript.tex`, replace "is being archived with a DOI" with
-   "is archived at https://doi.org/10.5281/zenodo.XXXXXXX".
-3. Add the same DOI to the cover letter if you mention the code there.
-4. Later, when the paper is published, return to the Zenodo record and add the paper as a
+1. v1.1.0 is published at https://doi.org/10.5281/zenodo.24927722. The concept DOI
+   https://doi.org/10.5281/zenodo.24680161 resolves to the latest version.
+2. `manuscript.tex`, `preview.tex`, the platform and the cover letter use the concept DOI.
+3. Later, when the paper is published, return to the Zenodo record and add the paper as a
    related identifier — that links the two directions and is what reviewers check.

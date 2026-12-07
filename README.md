@@ -97,7 +97,8 @@ and outside-boundary rejection, and exits nonzero on failure.
 - `data/06_external/` — MSWEP hourly (1979–2024), 2026 hourly gauges, NRT
 - `Rainfall_Data/`, `station_files/` — raw MET and IWMI sources
 - `release/` — the code archive: scripts, requirements, MIT licence, citation metadata.
-  Published at https://doi.org/10.5281/zenodo.24680162
+  Published at https://doi.org/10.5281/zenodo.24680161 (latest version:
+  https://doi.org/10.5281/zenodo.24927722)
 - `platform/` — the web application (`python -I platform/server.py 8765`)
 
 ## Pipeline
